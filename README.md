@@ -52,7 +52,6 @@ Store your own types, and tune the table for many readers. [Read more](https://g
 | Feature                          | What you get                                                                        |
 | -------------------------------- | ----------------------------------------------------------------------------------- |
 | 🧩 **Your own types**            | Store any type with an encoder to `Dynamic` and a `Decoder`                         |
-| ⏳ **Expiry and load on a miss** | The guide shows a cache that drops old entries and loads a value when it is missing |
 | 🚀 **Many readers**              | `read_concurrency`, `write_concurrency` and `compressed` settings                   |
 
 ### Saving to disk
