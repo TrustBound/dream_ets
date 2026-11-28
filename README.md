@@ -20,7 +20,7 @@
 
 ## What is Dream ETS?
 
-Dream ETS puts Erlang's in-memory tables (ETS) behind typed keys and values, so you share fast state between processes without writing Erlang. Every function returns a `Result` with an error that says what went wrong, so a missing table or a value that does not decode never crashes the calling process. Counters, locks and work queues each take one atomic call.
+Dream ETS gives your app fast shared memory that every process can use safely. Store values, count things, take locks and queue work with simple calls that know the types of what you keep. When something goes wrong, you get a clear answer you can act on instead of a crash. It's the quickest way to share state on the BEAM without writing a line of Erlang.
 
 ## Features
 
