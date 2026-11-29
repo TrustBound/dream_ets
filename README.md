@@ -1,7 +1,7 @@
 <div align="center">
   <img src="https://raw.githubusercontent.com/TrustBound/dream/main/ricky_and_lucy.png" alt="Ricky Moony and Lucy, a moon shaped mascot for Dream with the star shaped mascot for Gleam, each with cute cartoon eyes and a smile" width="200">
 
-<b>Type-safe ETS (Erlang Term Storage) for Gleam</b>
+<b>Type-safe ETS tables for Gleam. Every call returns a Result.</b>
 
 </div>
 
@@ -18,29 +18,60 @@
 
 <br />
 
-# dream_ets
+## What is Dream ETS?
 
-A standalone module that gives a type-safe interface to Erlang's ETS in-memory storage. It has a builder pattern for table configuration, type-safe operations, and `Result`-based error handling. It is built with the same quality standards as [Dream](https://github.com/TrustBound/dream), but it is completely independent. Use it in any Gleam project.
+Dream ETS gives your app fast shared memory that every process can use safely. Store values, count things, take locks and queue work with simple calls that know the types of what you keep. When something goes wrong, you get a clear answer you can act on instead of a crash. It's the quickest way to share state on the BEAM without writing a line of Erlang.
 
 ## Features
 
-- ✅ **Type-safe** - Keys and values are typed at compile time
-- ✅ **Result-based errors** - All operations return `Result` for explicit error handling
-- ✅ **Builder pattern** - Composable, fluent table configuration
-- ✅ **Atomic operations** - `insert_new()`, `take()` and the counter helpers for race-free operations
-- ✅ **Custom types** - Store any type with custom encoders (JSON, tuples, etc.)
-- ✅ **Pattern matching** - Advanced ETS queries and match specifications
-- ✅ **Table persistence** - Save/load tables to disk
-- ✅ **100% tested** - Comprehensive test coverage with verified examples
-- ✅ **Few dependencies** - Only `gleam_stdlib` and `gleam_erlang`, no Dream or framework
+### Typed tables
 
-## Installation
+Keys and values have types, and a table starts from a few lines of config. [Read more](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/getting-started.md).
 
-```bash
-gleam add dream_ets
-```
+| Feature                      | What you get                                                                                                                        |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 🔒 **Typed keys and values** | `String`, `Int`, `Float` and `Bool` built in, and an encoder and a decoder for your own types                                       |
+| ✅ **Errors as values**      | Every function returns `Result(_, EtsError)`: `TableNotFound`, `DecodeError` and four more                                          |
+| 🧱 **Builder config**        | Chain `config.new`, `config.key_string`, `config.value_string` and `config.create` in a pipe; the order of settings does not matter |
+| 🗂️ **Four table types**      | `set`, `ordered_set`, `bag` and `duplicate_bag`, as in ETS                                                                          |
 
-## Quick Start
+### Counters, locks and queues
+
+One atomic call for each job, so many processes can share a table without a race. [Read more](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/counting.md).
+
+| Feature            | What you get                                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------------------- |
+| 🔢 **Counters**    | `increment`, `increment_by`, `decrement` and `decrement_by` change one key in one ETS operation |
+| 🚪 **Locks**       | `insert_new` lets only one process win a key                                                    |
+| 📬 **Work queues** | `take` and `take_all` give each message to one worker                                           |
+
+### Caching
+
+Store your own types, and tune the table for many readers. [Read more](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/caching.md).
+
+| Feature                          | What you get                                                                        |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
+| 🧩 **Your own types**            | Store any type with an encoder to `Dynamic` and a `Decoder`                         |
+| 🚀 **Many readers**              | `read_concurrency`, `write_concurrency` and `compressed` settings                   |
+
+### Saving to disk
+
+A table survives a restart. [Read more](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/saving-to-disk.md).
+
+| Feature              | What you get                                                                   |
+| -------------------- | ------------------------------------------------------------------------------ |
+| 💾 **Save and load** | `save_to_file` writes a table, and `load_from_file` brings it back at start-up |
+| 🧯 **Load errors**   | A missing file or a table that exists already comes back as an error           |
+
+### Search
+
+ETS match patterns and match specifications, for queries with conditions. [Read more](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/settings-and-errors.md#low-level-functions).
+
+| Feature                 | What you get                                                    |
+| ----------------------- | --------------------------------------------------------------- |
+| 🔎 **Match and select** | `match`, `match_object` and `select` run ETS queries on a table |
+
+## A Quick Example
 
 ### Create a table and read a value back <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/guide_getting_started_first_table.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a> <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/docs/guides/getting-started.md#create-a-table-and-read-a-value-back-"><img align="right" alt="Guide: Getting started" title="Guide: Getting started" src="https://img.shields.io/badge/%F0%9F%93%96_read-guide-blue.svg?style=flat-square"></a>
 
@@ -63,7 +94,13 @@ pub fn first_table() -> Result(Option(String), EtsError) {
 }
 ```
 
-`first_table()` returns `Ok(Some("Alice"))`. The table lives as long as the process that created it, so a real program creates its tables in `main`. The [Getting started](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/getting-started.md) guide shows how.
+**Run this:** `first_table()` → `Ok(Some("Alice"))`. The table lives as long as the process that created it, so a real program creates its tables in `main`. The [Getting started](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/getting-started.md) guide shows how.
+
+## Installation
+
+```sh
+gleam add dream_ets
+```
 
 ## Guides
 
@@ -73,39 +110,24 @@ pub fn first_table() -> Result(Option(String), EtsError) {
 - [Locks and work queues](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/locks-and-queues.md): let only one process do a job, share a queue between workers and take batches with `insert_new`, `take` and `take_all`
 - [Saving a table to disk](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/saving-to-disk.md): save a table, load it at start-up and handle the ways a load fails
 - [Settings and errors reference](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/settings-and-errors.md): every table setting with its default, every error, and the low-level functions
+- [API reference](https://hexdocs.pm/dream_ets): every module and function on HexDocs
 
-## API Reference
+## Requirements
 
-The full API reference is on [HexDocs](https://hexdocs.pm/dream_ets). The guides show each function where a task needs it.
-
-## Design Principles
-
-This module follows [Dream's design principles](https://github.com/TrustBound/dream/blob/release/3.0.0/docs/reference/design-principles.md).
-
-## All Examples Are Tested
-
-Every code example in this README and in the guides comes from `test/snippets/` and is verified by our test suite. You can run them yourself. CI runs the same command:
-
-### Run the tests <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/scripts/check.sh#L8"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a> <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/docs/guides/getting-started.md#run-the-tests-"><img align="right" alt="Guide: Getting started" title="Guide: Getting started" src="https://img.shields.io/badge/%F0%9F%93%96_read-guide-blue.svg?style=flat-square"></a>
-
-```bash
-gleam test
-```
-
-See [test/snippets/](https://github.com/TrustBound/dream_ets/tree/main/test/snippets) for complete, runnable examples.
+- Erlang/OTP, because ETS is part of the BEAM. CI runs OTP 28. The package targets Erlang only.
+- Gleam 1.19.2 or newer (the version CI uses).
+- Dependencies: `gleam_stdlib` and `gleam_erlang`.
 
 ## About Dream
 
 [Dream](https://github.com/TrustBound/dream) is a collection of Gleam packages for building production web applications. Each package implements its standards completely, shares the same naming and style as the others, and is fully tested. TrustBound builds Dream for its own production systems and shares it in the hope that it helps yours.
 
-dream_ets works on its own. You don't need the rest of Dream to use it.
+Dream ETS works on its own. You don't need the rest of Dream to use it.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
 MIT — see [LICENSE.md](https://github.com/TrustBound/dream_ets/blob/main/LICENSE.md)
-
----
-
-<div align="center">
-  <sub>Built in Gleam, on the BEAM, by the <a href="https://github.com/trustbound/dream">Dream Team</a> ❤️</sub>
-</div>
