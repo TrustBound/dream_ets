@@ -49,6 +49,10 @@ pub fn find_name(
 
 The old names still work. They are deprecated, so the compiler warns where your code calls them.
 
+### The table reference type is public
+
+`EtsTableRef` is now in the public module `dream_ets/table_reference`. `table.get_table_ref`, `table.new_table` and `operations.load_from_file` use it, and before this release their docs showed a hidden type. The values are the same.
+
 ## Testing
 
 - 344 tests run, 0 failed, in 0.60 to 0.63 seconds over two runs with the coverage report on, and 100% line coverage of `src/` (380/380 lines) (Apple M1 Max, 10 cores, 64 GB, macOS 27.2.1, OTP 29, Gleam 1.19.2)

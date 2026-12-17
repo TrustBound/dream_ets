@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `table.get_table_name(table)` and `table.get_table_ref(table)`. They follow the naming rule of the Dream packages for a function that reads a property.
 - `dream_errors` (`>= 2.0.0 and < 3.0.0`) is a new dependency.
 
+### Changed
+
+- `EtsTableRef` is now in the public module `dream_ets/table_reference`. Before, it was in a hidden module, so the docs of `table.table_ref`, `table.new_table` and `operations.load_from_file` showed `@internal`. The values are the same, and code that does not name the type needs no change.
+
 ### Deprecated
 
 - `table.table_name` and `table.table_ref`. Use `table.get_table_name` and `table.get_table_ref`. The old names work as before, and the compiler warns where they are used.

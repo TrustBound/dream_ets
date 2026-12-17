@@ -2,10 +2,9 @@
 ////
 //// Low-level wrappers around FFI. No public API.
 
+import dream_ets/table_reference.{type EtsTableRef}
 import gleam/dynamic
 import gleam/result
-
-pub type EtsTableRef
 
 pub type EtsFfiError {
   /// The key has more than one object, and the operation needs one

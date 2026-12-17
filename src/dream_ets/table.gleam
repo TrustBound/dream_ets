@@ -32,7 +32,7 @@
 //// to/from Erlang's dynamic types for storage.
 
 import dream_errors.{type Error, Conflict, Failed, Invalid, NotFound}
-import dream_ets/internal.{type EtsTableRef}
+import dream_ets/table_reference.{type EtsTableRef}
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode.{type Decoder, run}
 import gleam/list.{first}
@@ -161,19 +161,10 @@ pub fn ets_error_to_error(error: EtsError) -> Error(EtsError) {
   }
 }
 
-/// Get the internal table reference
+/// Gets the reference to the ETS table of a table.
 ///
-/// Returns the underlying EtsTableRef for internal operations. This is
-/// primarily used by the operations module and should not be needed in
-/// application code.
-///
-/// ## Parameters
-///
-/// - `table`: The table to get the reference from
-///
-/// ## Returns
-///
-/// The internal table reference.
+/// Returns the `EtsTableRef` that Erlang gave the table. Two tables are the
+/// same ETS table when their references are equal.
 ///
 /// ## Example
 ///

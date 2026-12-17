@@ -79,11 +79,11 @@
 //// under high concurrent load.
 
 import dream_ets/internal.{
-  type EtsFfiError, type EtsTableRef, EmptyTable, EndOfTable, InvalidOperation,
-  SeveralObjects, delete_key, file2tab, insert, lookup, tab2file, take_one,
-  to_dynamic,
+  type EtsFfiError, EmptyTable, EndOfTable, InvalidOperation, SeveralObjects,
+  delete_key, file2tab, insert, lookup, tab2file, take_one, to_dynamic,
 }
 import dream_ets/table
+import dream_ets/table_reference.{type EtsTableRef}
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode.{type DecodeError, DecodeError, at, run}
 import gleam/int.{to_string}
