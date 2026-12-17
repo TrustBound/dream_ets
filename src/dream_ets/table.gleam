@@ -21,7 +21,7 @@
 ////   // Or use convenience functions
 ////   use counter <- result.try(helpers.new_counter("doc_table_counts"))
 ////
-////   Ok(#(table.table_name(cache), table.table_name(counter)))
+////   Ok(#(table.get_table_name(cache), table.get_table_name(counter)))
 //// }
 //// ```
 ////
@@ -126,20 +126,27 @@ pub type EtsError {
 ///
 /// ## Example
 ///
-/// ### Map a lookup error to the shared error <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_to_error.gleam#L12-L18"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Map a lookup error to the shared error <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_to_error.gleam#L5-L17"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
+/// import dream_errors.{type Error}
+/// import dream_ets/operations.{get}
+/// import dream_ets/table.{type EtsError, type Table, ets_error_to_error}
+/// import gleam/option.{type Option}
+/// import gleam/result.{map_error}
+///
 /// pub fn find_name(
 ///   users: Table(String, String),
 ///   user_id: String,
 /// ) -> Result(Option(String), Error(EtsError)) {
 ///   get(users, user_id)
-///   |> map_error(to_error)
+///   |> map_error(ets_error_to_error)
 /// }
 /// ```
-pub fn to_error(error: EtsError) -> Error(EtsError) {
+pub fn ets_error_to_error(error: EtsError) -> Error(EtsError) {
   case error {
-    TableNotFound -> NotFound("the ETS table does not exist, or it was deleted")
+    TableNotFound ->
+      NotFound("the ETS table does not exist, or it was deleted", error)
     TableAlreadyExists -> Conflict("an ETS table with this name exists", error)
     InvalidKey -> Invalid("the table configuration has no key encoder", error)
     InvalidValue ->
@@ -181,10 +188,10 @@ pub fn to_error(error: EtsError) -> Error(EtsError) {
 ///   use _ <- result.try(operations.delete_table(cache))
 ///   use loaded <- result.try(operations.load_from_file(filename))
 ///   // A loaded named table has the reference of the table that was saved
-///   Ok(loaded == table.table_ref(cache))
+///   Ok(loaded == table.get_table_ref(cache))
 /// }
 /// ```
-pub fn table_ref(table: Table(k, v)) -> EtsTableRef {
+pub fn get_table_ref(table: Table(k, v)) -> EtsTableRef {
   let Table(ref, _, _, _, _, _) = table
   ref
 }
@@ -209,12 +216,26 @@ pub fn table_ref(table: Table(k, v)) -> EtsTableRef {
 /// ```gleam
 /// pub fn cache_name() -> Result(String, table.EtsError) {
 ///   use cache <- result.try(helpers.new_string_table("doc_table_named"))
-///   Ok(table.table_name(cache))
+///   Ok(table.get_table_name(cache))
 /// }
 /// ```
-pub fn table_name(table: Table(k, v)) -> String {
+pub fn get_table_name(table: Table(k, v)) -> String {
   let Table(_, name, _, _, _, _) = table
   name
+}
+
+// coverage:ignore-function only callers from before 3.1.0 use this
+/// The internal table reference. Use `get_table_ref`.
+@deprecated("Use get_table_ref")
+pub fn table_ref(table: Table(k, v)) -> EtsTableRef {
+  get_table_ref(table)
+}
+
+// coverage:ignore-function only callers from before 3.1.0 use this
+/// The name of the table. Use `get_table_name`.
+@deprecated("Use get_table_name")
+pub fn table_name(table: Table(k, v)) -> String {
+  get_table_name(table)
 }
 
 /// Encode a key for storage

@@ -19,7 +19,7 @@ pages = [
 ]
 
 [dependencies]
-dream_errors = ">= 1.0.0 and < 2.0.0"
+dream_errors = ">= 2.0.0 and < 3.0.0"
 gleam_erlang = ">= 1.0.0 and < 2.0.0"
 gleam_stdlib = ">= 1.0.0 and < 2.0.0"
 

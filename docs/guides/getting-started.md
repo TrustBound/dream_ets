@@ -278,7 +278,7 @@ Here is what each error means, and what you will see:
 
 The [Settings and errors reference](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/settings-and-errors.md) lists which function returns which error.
 
-If your app also uses other Dream packages, `table.to_error` maps an `EtsError` to `dream_errors.Error`, the error type that these packages share. The [Settings and errors reference](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/settings-and-errors.md#the-shared-error-type) shows the mapping.
+If your app also uses other Dream packages, `table.ets_error_to_error` maps an `EtsError` to `dream_errors.Error`, the error type that these packages share. The [Settings and errors reference](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/settings-and-errors.md#the-shared-error-type) shows the mapping.
 
 ## Test your code
 

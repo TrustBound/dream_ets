@@ -9,8 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `table.to_error(error)` maps an `EtsError` to `dream_errors.Error(EtsError)`, the error type that the Dream packages share. `TableNotFound` gives `NotFound`, `TableAlreadyExists` gives `Conflict`, `InvalidKey` and `InvalidValue` give `Invalid`, and `DecodeError` and `OperationFailed` give `Failed`. Each one keeps the `EtsError` as the cause, except `NotFound`, which has no cause. The message is text for developers and logs.
-- `dream_errors` (`>= 1.0.0 and < 2.0.0`) is a new dependency.
+- `table.ets_error_to_error(error)` maps an `EtsError` to `dream_errors.Error(EtsError)`, the error type that the Dream packages share. `TableNotFound` gives `NotFound`, `TableAlreadyExists` gives `Conflict`, `InvalidKey` and `InvalidValue` give `Invalid`, and `DecodeError` and `OperationFailed` give `Failed`. Each one keeps the `EtsError` as the cause. The message is text for developers and logs.
+- `table.get_table_name(table)` and `table.get_table_ref(table)`. They follow the naming rule of the Dream packages for a function that reads a property.
+- `dream_errors` (`>= 2.0.0 and < 3.0.0`) is a new dependency.
+
+### Deprecated
+
+- `table.table_name` and `table.table_ref`. Use `table.get_table_name` and `table.get_table_ref`. The old names work as before, and the compiler warns where they are used.
 
 ### Documentation
 
@@ -18,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Testing
 
-- 344 tests, 0 failed, in 0.39 to 0.60 seconds over two runs, with the coverage report on (380/380 lines of `src/`, 100%). Apple M1 Max, 10 cores, 64 GB, macOS 26.5.1, OTP 29, Gleam 1.19.2.
+- 344 tests, 0 failed, in 0.60 to 0.63 seconds over two runs, with the coverage report on (380/380 lines of `src/`, 100%). Apple M1 Max, 10 cores, 64 GB, macOS 27.2.1, OTP 29, Gleam 1.19.2.
 
 ## [3.0.0] - 2026-11-24
 

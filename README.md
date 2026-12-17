@@ -33,7 +33,7 @@ A standalone module that gives a type-safe interface to Erlang's ETS in-memory s
 - ✅ **Table persistence** - Save/load tables to disk
 - ✅ **100% tested** - Comprehensive test coverage with verified examples
 - ✅ **Few dependencies** - Only `gleam_stdlib`, `gleam_erlang` and `dream_errors`, no Dream or framework
-- ✅ **Shared errors** - `table.to_error` maps an `EtsError` to `dream_errors.Error`, the error type of the Dream packages
+- ✅ **Shared errors** - `table.ets_error_to_error` maps an `EtsError` to `dream_errors.Error`, the error type of the Dream packages
 
 ## Installation
 
