@@ -6,7 +6,7 @@
 ////
 //// ## Quick Start
 ////
-//// ### Count views and cache users <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_helpers.gleam#L12-L21"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+//// ### Count views and cache users <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_helpers.gleam#L12-L21"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ////
 //// ```gleam
 //// pub fn quick_start() -> Result(#(Int, String), table.EtsError) {
@@ -33,9 +33,9 @@
 //// - Need specific configuration (concurrency, compression, etc.)
 //// - Fine-grained control over table behavior
 
-import dream_ets/config
-import dream_ets/internal
-import dream_ets/operations
+import dream_ets/config.{counter, create, key_string, new, value_string}
+import dream_ets/internal.{InvalidOperation, to_dynamic, update_counter}
+import dream_ets/operations.{get}
 import dream_ets/table
 
 /// Create a counter table (String keys, Int values)
@@ -56,7 +56,7 @@ import dream_ets/table
 ///
 /// ## Example
 ///
-/// ### Count page views <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_helpers.gleam#L23-L32"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Count page views <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_helpers.gleam#L23-L32"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn count_page_views() -> Result(List(Int), table.EtsError) {
@@ -73,7 +73,7 @@ import dream_ets/table
 ///
 /// ## Equivalent Builder Code
 ///
-/// ### Create a counter with the builder <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_helpers.gleam#L34-L41"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a counter with the builder <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_helpers.gleam#L34-L41"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn counter_with_builder() -> Result(String, table.EtsError) {
@@ -94,9 +94,9 @@ import dream_ets/table
 pub fn new_counter(
   name: String,
 ) -> Result(table.Table(String, Int), table.EtsError) {
-  config.new(name)
-  |> config.counter()
-  |> config.create()
+  new(name)
+  |> counter()
+  |> create()
 }
 
 /// Create a string-to-string table
@@ -117,7 +117,7 @@ pub fn new_counter(
 ///
 /// ## Example
 ///
-/// ### Cache a user <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_helpers.gleam#L43-L50"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Cache a user <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_helpers.gleam#L43-L50"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn cache_user() -> Result(option.Option(String), table.EtsError) {
@@ -132,7 +132,7 @@ pub fn new_counter(
 ///
 /// ## Equivalent Builder Code
 ///
-/// ### Create a string table with the builder <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_helpers.gleam#L52-L60"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a string table with the builder <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_helpers.gleam#L52-L60"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn string_table_with_builder() -> Result(String, table.EtsError) {
@@ -160,10 +160,10 @@ pub fn new_counter(
 pub fn new_string_table(
   name: String,
 ) -> Result(table.Table(String, String), table.EtsError) {
-  config.new(name)
-  |> config.key_string()
-  |> config.value_string()
-  |> config.create()
+  new(name)
+  |> key_string()
+  |> value_string()
+  |> create()
 }
 
 /// Atomically increment a counter value
@@ -199,7 +199,7 @@ pub fn new_string_table(
 ///
 /// ## Example
 ///
-/// ### Count requests <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_helpers.gleam#L62-L72"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Count requests <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_helpers.gleam#L62-L72"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn count_requests() -> Result(List(Int), table.EtsError) {
@@ -252,7 +252,7 @@ pub fn increment(
 ///
 /// ## Example
 ///
-/// ### Add points <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_helpers.gleam#L74-L84"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Add points <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_helpers.gleam#L74-L84"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn add_points() -> Result(List(Int), table.EtsError) {
@@ -285,18 +285,12 @@ pub fn increment_by(
 ) -> Result(Int, table.EtsError) {
   let encoded_key = table.encode_key(table, key)
   // A key that is not in the table starts at 0
-  let default_object =
-    internal.to_dynamic(#(encoded_key, table.encode_value(table, 0)))
+  let default_object = to_dynamic(#(encoded_key, table.encode_value(table, 0)))
   case
-    internal.update_counter(
-      table.table_ref(table),
-      encoded_key,
-      amount,
-      default_object,
-    )
+    update_counter(table.table_ref(table), encoded_key, amount, default_object)
   {
     Ok(new_value) -> Ok(new_value)
-    Error(internal.InvalidOperation(message)) ->
+    Error(InvalidOperation(message)) ->
       refused_update_error(table, key, message)
     // The FFI of update_counter only returns InvalidOperation and
     // TableNotFound
@@ -313,7 +307,7 @@ fn refused_update_error(
   key: String,
   message: String,
 ) -> Result(Int, table.EtsError) {
-  case operations.get(table, key) {
+  case get(table, key) {
     Ok(_) -> Error(table.OperationFailed(message))
     Error(error) -> Error(error)
   }
@@ -344,7 +338,7 @@ fn refused_update_error(
 ///
 /// ## Example
 ///
-/// ### Use widgets <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_helpers.gleam#L86-L96"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Use widgets <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_helpers.gleam#L86-L96"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn use_widgets() -> Result(List(Int), table.EtsError) {
@@ -403,7 +397,7 @@ pub fn decrement(
 ///
 /// ## Example
 ///
-/// ### Deduct API calls <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_helpers.gleam#L98-L108"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Deduct API calls <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_helpers.gleam#L98-L108"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn deduct_api_calls() -> Result(List(Int), table.EtsError) {

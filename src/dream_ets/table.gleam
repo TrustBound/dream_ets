@@ -6,7 +6,7 @@
 ////
 //// ## Quick Start
 ////
-//// ### Create tables <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_table.gleam#L15-L28"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+//// ### Create tables <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L15-L28"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ////
 //// ```gleam
 //// pub fn create_tables() -> Result(#(String, String), table.EtsError) {
@@ -31,11 +31,12 @@
 //// safety at compile time. The encoder/decoder functions handle conversion
 //// to/from Erlang's dynamic types for storage.
 
-import dream_ets/internal
-import gleam/dynamic
-import gleam/dynamic/decode
-import gleam/list
-import gleam/result
+import dream_errors.{type Error, Conflict, Failed, Invalid, NotFound}
+import dream_ets/internal.{type EtsTableRef}
+import gleam/dynamic.{type Dynamic}
+import gleam/dynamic/decode.{type Decoder, run}
+import gleam/list.{first}
+import gleam/result.{map_error, unwrap}
 
 /// Type-safe ETS table
 ///
@@ -54,7 +55,7 @@ import gleam/result
 ///
 /// ## Example
 ///
-/// ### Use typed operations <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_table.gleam#L30-L43"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Use typed operations <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L30-L43"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn typed_operations() -> Result(option.Option(String), table.EtsError) {
@@ -74,12 +75,12 @@ import gleam/result
 /// ```
 pub opaque type Table(key, value) {
   Table(
-    table_ref: internal.EtsTableRef,
+    table_ref: EtsTableRef,
     name: String,
-    key_encoder: fn(key) -> dynamic.Dynamic,
-    key_decoder: decode.Decoder(key),
-    value_encoder: fn(value) -> dynamic.Dynamic,
-    value_decoder: decode.Decoder(value),
+    key_encoder: fn(key) -> Dynamic,
+    key_decoder: Decoder(key),
+    value_encoder: fn(value) -> Dynamic,
+    value_decoder: Decoder(value),
   )
 }
 
@@ -113,6 +114,46 @@ pub type EtsError {
   OperationFailed(String)
 }
 
+/// Maps an `EtsError` to the shared error of the Dream packages, and keeps
+/// the `EtsError` as the cause.
+///
+/// - `TableNotFound` gives `NotFound`
+/// - `TableAlreadyExists` gives `Conflict`
+/// - `InvalidKey` and `InvalidValue` give `Invalid`
+/// - `DecodeError` and `OperationFailed` give `Failed`
+///
+/// The message is text for developers and logs, not for the users of an app.
+///
+/// ## Example
+///
+/// ### Map a lookup error to the shared error <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_to_error.gleam#L12-L18"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+///
+/// ```gleam
+/// pub fn find_name(
+///   users: Table(String, String),
+///   user_id: String,
+/// ) -> Result(Option(String), Error(EtsError)) {
+///   get(users, user_id)
+///   |> map_error(to_error)
+/// }
+/// ```
+pub fn to_error(error: EtsError) -> Error(EtsError) {
+  case error {
+    TableNotFound -> NotFound("the ETS table does not exist, or it was deleted")
+    TableAlreadyExists -> Conflict("an ETS table with this name exists", error)
+    InvalidKey -> Invalid("the table configuration has no key encoder", error)
+    InvalidValue ->
+      Invalid("the table configuration has no value encoder", error)
+    DecodeError(_) ->
+      Failed(
+        "a key or value in the ETS table does not decode with the decoder of the table",
+        error,
+      )
+    OperationFailed(reason) ->
+      Failed("the ETS operation failed: " <> reason, error)
+  }
+}
+
 /// Get the internal table reference
 ///
 /// Returns the underlying EtsTableRef for internal operations. This is
@@ -129,7 +170,7 @@ pub type EtsError {
 ///
 /// ## Example
 ///
-/// ### Compare table references <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_table.gleam#L45-L54"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Compare table references <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L45-L54"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn same_table_after_load(
@@ -143,7 +184,7 @@ pub type EtsError {
 ///   Ok(loaded == table.table_ref(cache))
 /// }
 /// ```
-pub fn table_ref(table: Table(k, v)) -> internal.EtsTableRef {
+pub fn table_ref(table: Table(k, v)) -> EtsTableRef {
   let Table(ref, _, _, _, _, _) = table
   ref
 }
@@ -163,7 +204,7 @@ pub fn table_ref(table: Table(k, v)) -> internal.EtsTableRef {
 ///
 /// ## Example
 ///
-/// ### Read the table name <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_table.gleam#L56-L59"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read the table name <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L56-L59"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn cache_name() -> Result(String, table.EtsError) {
@@ -192,7 +233,7 @@ pub fn table_name(table: Table(k, v)) -> String {
 ///
 /// ## Example
 ///
-/// ### Encode a key <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_table.gleam#L61-L64"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Encode a key <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L61-L64"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn stored_key(cache: table.Table(String, String)) -> dynamic.Dynamic {
@@ -200,7 +241,7 @@ pub fn table_name(table: Table(k, v)) -> String {
 ///   table.encode_key(cache, "user:123")
 /// }
 /// ```
-pub fn encode_key(table: Table(k, v), key: k) -> dynamic.Dynamic {
+pub fn encode_key(table: Table(k, v), key: k) -> Dynamic {
   let Table(_, _, encoder, _, _, _) = table
   encoder(key)
 }
@@ -222,7 +263,7 @@ pub fn encode_key(table: Table(k, v), key: k) -> dynamic.Dynamic {
 ///
 /// ## Example
 ///
-/// ### Decode a key <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_table.gleam#L66-L70"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Decode a key <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L66-L70"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn read_key(
@@ -233,11 +274,11 @@ pub fn encode_key(table: Table(k, v), key: k) -> dynamic.Dynamic {
 /// ```
 pub fn decode_key(
   table: Table(k, v),
-  dyn: dynamic.Dynamic,
+  dyn: Dynamic,
 ) -> Result(k, decode.DecodeError) {
   let Table(_, _, _, decoder, _, _) = table
-  decode.run(dyn, decoder)
-  |> result.map_error(extract_first_decode_error)
+  run(dyn, decoder)
+  |> map_error(extract_first_decode_error)
 }
 
 fn extract_first_decode_error(
@@ -246,8 +287,8 @@ fn extract_first_decode_error(
   // A failed decode always reports at least one error. The fallback value
   // only makes the function total.
   errors
-  |> list.first
-  |> result.unwrap(decode.DecodeError("key", "decoding failed", []))
+  |> first
+  |> unwrap(decode.DecodeError("key", "decoding failed", []))
 }
 
 /// Encode a value for storage
@@ -266,7 +307,7 @@ fn extract_first_decode_error(
 ///
 /// ## Example
 ///
-/// ### Encode a value <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_table.gleam#L72-L75"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Encode a value <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L72-L75"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn stored_value(cache: table.Table(String, String)) -> dynamic.Dynamic {
@@ -274,7 +315,7 @@ fn extract_first_decode_error(
 ///   table.encode_value(cache, "Alice")
 /// }
 /// ```
-pub fn encode_value(table: Table(k, v), value: v) -> dynamic.Dynamic {
+pub fn encode_value(table: Table(k, v), value: v) -> Dynamic {
   let Table(_, _, _, _, encoder, _) = table
   encoder(value)
 }
@@ -296,7 +337,7 @@ pub fn encode_value(table: Table(k, v), value: v) -> dynamic.Dynamic {
 ///
 /// ## Example
 ///
-/// ### Decode a value <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_table.gleam#L77-L81"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Decode a value <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L77-L81"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn read_value(
@@ -307,11 +348,11 @@ pub fn encode_value(table: Table(k, v), value: v) -> dynamic.Dynamic {
 /// ```
 pub fn decode_value(
   table: Table(k, v),
-  dyn: dynamic.Dynamic,
+  dyn: Dynamic,
 ) -> Result(v, decode.DecodeError) {
   let Table(_, _, _, _, _, decoder) = table
-  decode.run(dyn, decoder)
-  |> result.map_error(extract_first_value_decode_error)
+  run(dyn, decoder)
+  |> map_error(extract_first_value_decode_error)
 }
 
 fn extract_first_value_decode_error(
@@ -320,8 +361,8 @@ fn extract_first_value_decode_error(
   // A failed decode always reports at least one error. The fallback value
   // only makes the function total.
   errors
-  |> list.first
-  |> result.unwrap(decode.DecodeError("value", "decoding failed", []))
+  |> first
+  |> unwrap(decode.DecodeError("value", "decoding failed", []))
 }
 
 /// Create a new Table instance
@@ -344,7 +385,7 @@ fn extract_first_value_decode_error(
 ///
 /// ## Example
 ///
-/// ### Give a loaded table its types <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_table.gleam#L83-L98"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Give a loaded table its types <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L83-L98"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn typed_view(
@@ -365,12 +406,12 @@ fn extract_first_value_decode_error(
 /// }
 /// ```
 pub fn new_table(
-  table_ref: internal.EtsTableRef,
+  table_ref: EtsTableRef,
   name: String,
-  key_encoder: fn(k) -> dynamic.Dynamic,
-  key_decoder: decode.Decoder(k),
-  value_encoder: fn(v) -> dynamic.Dynamic,
-  value_decoder: decode.Decoder(v),
+  key_encoder: fn(k) -> Dynamic,
+  key_decoder: Decoder(k),
+  value_encoder: fn(v) -> Dynamic,
+  value_decoder: Decoder(v),
 ) -> Table(k, v) {
   Table(
     table_ref: table_ref,
