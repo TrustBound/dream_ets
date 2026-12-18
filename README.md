@@ -34,6 +34,7 @@ Keys and values have types, and a table starts from a few lines of config. [Read
 | ✅ **Errors as values**      | Every function returns `Result(_, EtsError)`: `TableNotFound`, `DecodeError` and four more                                          |
 | 🧱 **Builder config**        | Chain `config.new`, `config.key_string`, `config.value_string` and `config.create` in a pipe; the order of settings does not matter |
 | 🗂️ **Four table types**      | `set`, `ordered_set`, `bag` and `duplicate_bag`, as in ETS                                                                          |
+| 🧩 **Shared errors**         | `table.to_error` maps an `EtsError` to `dream_errors.Error`, the error type of the Dream packages                                  |
 
 ### Counters, locks and queues
 
@@ -73,7 +74,7 @@ ETS match patterns and match specifications, for queries with conditions. [Read 
 
 ## A Quick Example
 
-### Create a table and read a value back <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/guide_getting_started_first_table.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a> <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/docs/guides/getting-started.md#create-a-table-and-read-a-value-back-"><img align="right" alt="Guide: Getting started" title="Guide: Getting started" src="https://img.shields.io/badge/%F0%9F%93%96_read-guide-blue.svg?style=flat-square"></a>
+### Create a table and read a value back <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_getting_started_first_table.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a> <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/docs/guides/getting-started.md#create-a-table-and-read-a-value-back-"><img align="right" alt="Guide: Getting started" title="Guide: Getting started" src="https://img.shields.io/badge/%F0%9F%93%96_read-guide-blue.svg?style=flat-square"></a>
 
 ```gleam
 import dream_ets/config
@@ -116,7 +117,7 @@ gleam add dream_ets
 
 - Erlang/OTP, because ETS is part of the BEAM. CI runs OTP 28. The package targets Erlang only.
 - Gleam 1.19.2 or newer (the version CI uses).
-- Dependencies: `gleam_stdlib` and `gleam_erlang`.
+- Dependencies: `gleam_stdlib`, `gleam_erlang` and `dream_errors`.
 
 ## About Dream
 

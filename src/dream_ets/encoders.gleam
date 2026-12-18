@@ -6,7 +6,7 @@
 ////
 //// ## Quick Start
 ////
-//// ### Create tables with encoders <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_encoders.gleam#L15-L40"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+//// ### Create tables with encoders <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_encoders.gleam#L15-L40"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ////
 //// ```gleam
 //// pub fn create_with_encoders() -> Result(
@@ -51,7 +51,7 @@
 //// For complex or custom types, you'll need to write your own encoders/decoders.
 //// Common patterns:
 ////
-//// ### JSON Encoding <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_encoders.gleam#L42-L78"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+//// ### JSON Encoding <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_encoders.gleam#L42-L78"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ////
 //// ```gleam
 //// pub type User {
@@ -93,7 +93,7 @@
 //// }
 //// ```
 ////
-//// ### Tuple Encoding <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_encoders.gleam#L80-L103"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+//// ### Tuple Encoding <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_encoders.gleam#L80-L103"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ////
 //// ```gleam
 //// pub type Point {
@@ -122,9 +122,9 @@
 //// }
 //// ```
 
-import dream_ets/internal
-import gleam/dynamic
-import gleam/dynamic/decode
+import dream_ets/internal.{to_dynamic}
+import gleam/dynamic.{type Dynamic}
+import gleam/dynamic/decode.{type Decoder, bool, float, int, string}
 
 /// Encode a string to Dynamic
 ///
@@ -140,7 +140,7 @@ import gleam/dynamic/decode
 ///
 /// ## Example
 ///
-/// ### Use String keys and values <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_encoders.gleam#L105-L114"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Use String keys and values <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_encoders.gleam#L105-L114"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn string_table() -> Result(option.Option(String), table.EtsError) {
@@ -159,8 +159,8 @@ import gleam/dynamic/decode
 ///
 /// - `string_decoder()` - Decode strings from storage
 /// - `config.key_string()` - Convenience function for string keys
-pub fn string_encoder(s: String) -> dynamic.Dynamic {
-  internal.to_dynamic(s)
+pub fn string_encoder(s: String) -> Dynamic {
+  to_dynamic(s)
 }
 
 /// Decode a string from Dynamic
@@ -173,7 +173,7 @@ pub fn string_encoder(s: String) -> dynamic.Dynamic {
 ///
 /// ## Example
 ///
-/// ### Use String keys and values <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_encoders.gleam#L105-L114"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Use String keys and values <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_encoders.gleam#L105-L114"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn string_table() -> Result(option.Option(String), table.EtsError) {
@@ -192,8 +192,8 @@ pub fn string_encoder(s: String) -> dynamic.Dynamic {
 ///
 /// - `string_encoder()` - Encode strings for storage
 /// - `config.value_string()` - Convenience function for string values
-pub fn string_decoder() -> decode.Decoder(String) {
-  decode.string
+pub fn string_decoder() -> Decoder(String) {
+  string
 }
 
 /// Encode an integer to Dynamic
@@ -210,7 +210,7 @@ pub fn string_decoder() -> decode.Decoder(String) {
 ///
 /// ## Example
 ///
-/// ### Store Int values <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_encoders.gleam#L116-L125"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Store Int values <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_encoders.gleam#L116-L125"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn int_table() -> Result(option.Option(Int), table.EtsError) {
@@ -229,8 +229,8 @@ pub fn string_decoder() -> decode.Decoder(String) {
 ///
 /// - `int_decoder()` - Decode integers from storage
 /// - `config.counter()` - Convenience for counter tables
-pub fn int_encoder(i: Int) -> dynamic.Dynamic {
-  internal.to_dynamic(i)
+pub fn int_encoder(i: Int) -> Dynamic {
+  to_dynamic(i)
 }
 
 /// Decode an integer from Dynamic
@@ -243,7 +243,7 @@ pub fn int_encoder(i: Int) -> dynamic.Dynamic {
 ///
 /// ## Example
 ///
-/// ### Store Int values <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_encoders.gleam#L116-L125"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Store Int values <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_encoders.gleam#L116-L125"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn int_table() -> Result(option.Option(Int), table.EtsError) {
@@ -261,8 +261,8 @@ pub fn int_encoder(i: Int) -> dynamic.Dynamic {
 /// ## See Also
 ///
 /// - `int_encoder()` - Encode integers for storage
-pub fn int_decoder() -> decode.Decoder(Int) {
-  decode.int
+pub fn int_decoder() -> Decoder(Int) {
+  int
 }
 
 /// Encode a boolean to Dynamic
@@ -279,7 +279,7 @@ pub fn int_decoder() -> decode.Decoder(Int) {
 ///
 /// ## Example
 ///
-/// ### Store Bool values <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_encoders.gleam#L127-L136"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Store Bool values <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_encoders.gleam#L127-L136"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn bool_table() -> Result(option.Option(Bool), table.EtsError) {
@@ -297,8 +297,8 @@ pub fn int_decoder() -> decode.Decoder(Int) {
 /// ## See Also
 ///
 /// - `bool_decoder()` - Decode booleans from storage
-pub fn bool_encoder(b: Bool) -> dynamic.Dynamic {
-  internal.to_dynamic(b)
+pub fn bool_encoder(b: Bool) -> Dynamic {
+  to_dynamic(b)
 }
 
 /// Decode a boolean from Dynamic
@@ -311,7 +311,7 @@ pub fn bool_encoder(b: Bool) -> dynamic.Dynamic {
 ///
 /// ## Example
 ///
-/// ### Store Bool values <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_encoders.gleam#L127-L136"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Store Bool values <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_encoders.gleam#L127-L136"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn bool_table() -> Result(option.Option(Bool), table.EtsError) {
@@ -329,8 +329,8 @@ pub fn bool_encoder(b: Bool) -> dynamic.Dynamic {
 /// ## See Also
 ///
 /// - `bool_encoder()` - Encode booleans for storage
-pub fn bool_decoder() -> decode.Decoder(Bool) {
-  decode.bool
+pub fn bool_decoder() -> Decoder(Bool) {
+  bool
 }
 
 /// Encode a float to Dynamic
@@ -347,7 +347,7 @@ pub fn bool_decoder() -> decode.Decoder(Bool) {
 ///
 /// ## Example
 ///
-/// ### Store Float values <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_encoders.gleam#L138-L147"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Store Float values <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_encoders.gleam#L138-L147"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn float_table() -> Result(option.Option(Float), table.EtsError) {
@@ -365,8 +365,8 @@ pub fn bool_decoder() -> decode.Decoder(Bool) {
 /// ## See Also
 ///
 /// - `float_decoder()` - Decode floats from storage
-pub fn float_encoder(f: Float) -> dynamic.Dynamic {
-  internal.to_dynamic(f)
+pub fn float_encoder(f: Float) -> Dynamic {
+  to_dynamic(f)
 }
 
 /// Decode a float from Dynamic
@@ -379,7 +379,7 @@ pub fn float_encoder(f: Float) -> dynamic.Dynamic {
 ///
 /// ## Example
 ///
-/// ### Store Float values <a href="https://github.com/TrustBound/dream_ets/blob/3.0.0/test/snippets/doc_encoders.gleam#L138-L147"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Store Float values <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_encoders.gleam#L138-L147"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn float_table() -> Result(option.Option(Float), table.EtsError) {
@@ -397,6 +397,6 @@ pub fn float_encoder(f: Float) -> dynamic.Dynamic {
 /// ## See Also
 ///
 /// - `float_encoder()` - Encode floats for storage
-pub fn float_decoder() -> decode.Decoder(Float) {
-  decode.float
+pub fn float_decoder() -> Decoder(Float) {
+  float
 }
