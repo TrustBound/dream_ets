@@ -147,7 +147,7 @@ pub fn tests() -> TestSuite {
       let assert Ok(Nil) = operations.set(names, "/", "many")
       let counts =
         table.new_table(
-          table.table_ref(names),
+          table.get_table_ref(names),
           "guide_count_not_int",
           encoders.string_encoder,
           encoders.string_decoder(),

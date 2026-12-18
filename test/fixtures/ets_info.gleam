@@ -9,5 +9,5 @@ fn table_info_by_name(name: String, item: String) -> String
 /// Returns one `ets:info/2` item of the table, formatted as Erlang shows it.
 /// For example `"protected"`, `"true"` or `"ordered_set"`.
 pub fn table_info(table: Table(k, v), item: String) -> String {
-  table_info_by_name(table.table_name(table), item)
+  table_info_by_name(table.get_table_name(table), item)
 }

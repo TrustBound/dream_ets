@@ -24,7 +24,7 @@ pub fn create_tables() -> Result(#(String, String), table.EtsError) {
   // Or use convenience functions
   use counter <- result.try(helpers.new_counter("doc_table_counts"))
 
-  Ok(#(table.table_name(cache), table.table_name(counter)))
+  Ok(#(table.get_table_name(cache), table.get_table_name(counter)))
 }
 
 pub fn typed_operations() -> Result(option.Option(String), table.EtsError) {
@@ -50,12 +50,12 @@ pub fn same_table_after_load(
   use _ <- result.try(operations.delete_table(cache))
   use loaded <- result.try(operations.load_from_file(filename))
   // A loaded named table has the reference of the table that was saved
-  Ok(loaded == table.table_ref(cache))
+  Ok(loaded == table.get_table_ref(cache))
 }
 
 pub fn cache_name() -> Result(String, table.EtsError) {
   use cache <- result.try(helpers.new_string_table("doc_table_named"))
-  Ok(table.table_name(cache))
+  Ok(table.get_table_name(cache))
 }
 
 pub fn stored_key(cache: table.Table(String, String)) -> dynamic.Dynamic {

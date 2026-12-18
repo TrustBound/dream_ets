@@ -2,13 +2,16 @@
 //// runs. Each test checks the exact result of one snippet.
 
 import dream_errors.{NotFound}
+import dream_ets/helpers.{new_string_table}
+import dream_ets/operations.{delete_table}
+import dream_ets/table.{TableNotFound}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{describe, it}
 import snippets/custom_types.{store_custom_type}
 import snippets/doc_insert_new_race.{insert_twice_each_way}
 import snippets/doc_member.{describe_users_before_and_after_delete}
-import snippets/doc_to_error.{find_name_in_deleted_table}
+import snippets/doc_to_error.{find_name}
 
 pub fn tests() -> TestSuite {
   describe("snippets", [
@@ -48,17 +51,26 @@ pub fn tests() -> TestSuite {
       |> be_equal(Ok([True, False, True, False]))
       |> or_fail_with("Should insert only the first time")
     }),
-    it("to_error doc maps a lookup on a deleted table to NotFound", fn() {
+    it("reports a lookup in a deleted table as a missing table", fn() {
+      // Arrange
+      let assert Ok(users) = new_string_table("doc_to_error_users")
+      let assert Ok(Nil) = delete_table(users)
+
       // Act
-      let result = find_name_in_deleted_table()
+      let result = find_name(users, "user:123")
 
       // Assert
       result
       |> should
       |> be_equal(
-        Error(NotFound("the ETS table does not exist, or it was deleted")),
+        Error(NotFound(
+          "the ETS table does not exist, or it was deleted",
+          TableNotFound,
+        )),
       )
-      |> or_fail_with("Should map the lookup error to NotFound")
+      |> or_fail_with(
+        "Expected a missing thing with the missing table as its cause",
+      )
     }),
   ])
 }

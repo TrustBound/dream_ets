@@ -72,7 +72,7 @@ pub fn tests() -> TestSuite {
       // An older version of the program stored a plain String
       let old_view =
         table.new_table(
-          table.table_ref(cache),
+          table.get_table_ref(cache),
           "guide_cache_old_format",
           encoders.string_encoder,
           encoders.string_decoder(),
@@ -95,7 +95,7 @@ pub fn tests() -> TestSuite {
       let assert Ok(cache) = create_profile_cache("guide_cache_decode_error")
       let old_view =
         table.new_table(
-          table.table_ref(cache),
+          table.get_table_ref(cache),
           "guide_cache_decode_error",
           encoders.string_encoder,
           encoders.string_decoder(),

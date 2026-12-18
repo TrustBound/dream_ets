@@ -6,8 +6,8 @@ import dream_ets/helpers.{new_counter, new_string_table}
 import dream_ets/operations.{get, set}
 import dream_ets/table.{
   InvalidKey, InvalidValue, OperationFailed, TableAlreadyExists, TableNotFound,
-  decode_key, decode_value, encode_key, encode_value, new_table, table_name,
-  table_ref, to_error,
+  decode_key, decode_value, encode_key, encode_value, ets_error_to_error,
+  get_table_name, get_table_ref, new_table,
 }
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
@@ -19,7 +19,7 @@ import gleam/result
 
 pub fn tests() -> TestSuite {
   describe("dream_ets/table", [
-    group("table_ref", [
+    group("reaching the table of ETS", [
       it("gives a reference that reaches the objects of the table", fn() {
         // Arrange
         let result = {
@@ -29,7 +29,7 @@ pub fn tests() -> TestSuite {
           // Act
           let copy =
             new_table(
-              table_ref(strings),
+              get_table_ref(strings),
               "table_ref",
               string_encoder,
               string_decoder(),
@@ -46,13 +46,13 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should read the object through the reference")
       }),
     ]),
-    group("table_name", [
+    group("reading the name of a table", [
       it("returns the name of the table", fn() {
         // Arrange
         let created = new_string_table("table_name")
 
         // Act
-        let result = created |> result.map(table_name)
+        let result = created |> result.map(get_table_name)
 
         // Assert
         result
@@ -165,14 +165,14 @@ pub fn tests() -> TestSuite {
           created
           |> result.map(fn(strings) {
             new_table(
-              table_ref(strings),
+              get_table_ref(strings),
               "other_name",
               string_encoder,
               string_decoder(),
               string_encoder,
               string_decoder(),
             )
-            |> table_name
+            |> get_table_name
           })
 
         // Assert
@@ -182,26 +182,34 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should keep the given name")
       }),
     ]),
-    group("to_error", [
-      it("maps TableNotFound to NotFound", fn() {
-        // Arrange
-        let error = TableNotFound
+    group("sharing an error with the other Dream packages", [
+      it(
+        "treats a missing table as missing and keeps the error as the cause",
+        fn() {
+          // Arrange
+          let error = TableNotFound
 
-        // Act
-        let result = to_error(error)
+          // Act
+          let result = ets_error_to_error(error)
 
-        // Assert
-        result
-        |> should
-        |> be_equal(NotFound("the ETS table does not exist, or it was deleted"))
-        |> or_fail_with("Should map TableNotFound to NotFound")
-      }),
-      it("maps TableAlreadyExists to Conflict", fn() {
+          // Assert
+          result
+          |> should
+          |> be_equal(NotFound(
+            "the ETS table does not exist, or it was deleted",
+            TableNotFound,
+          ))
+          |> or_fail_with(
+            "Expected a missing thing with the missing table as its cause",
+          )
+        },
+      ),
+      it("treats a table name in use as a conflict", fn() {
         // Arrange
         let error = TableAlreadyExists
 
         // Act
-        let result = to_error(error)
+        let result = ets_error_to_error(error)
 
         // Assert
         result
@@ -210,14 +218,14 @@ pub fn tests() -> TestSuite {
           "an ETS table with this name exists",
           TableAlreadyExists,
         ))
-        |> or_fail_with("Should map TableAlreadyExists to Conflict")
+        |> or_fail_with("Expected a name in use to be a conflict")
       }),
-      it("maps InvalidKey to Invalid", fn() {
+      it("treats a setting with no key encoder as invalid input", fn() {
         // Arrange
         let error = InvalidKey
 
         // Act
-        let result = to_error(error)
+        let result = ets_error_to_error(error)
 
         // Assert
         result
@@ -226,14 +234,14 @@ pub fn tests() -> TestSuite {
           "the table configuration has no key encoder",
           InvalidKey,
         ))
-        |> or_fail_with("Should map InvalidKey to Invalid")
+        |> or_fail_with("Expected no key encoder to be invalid input")
       }),
-      it("maps InvalidValue to Invalid", fn() {
+      it("treats a setting with no value encoder as invalid input", fn() {
         // Arrange
         let error = InvalidValue
 
         // Act
-        let result = to_error(error)
+        let result = ets_error_to_error(error)
 
         // Assert
         result
@@ -242,14 +250,14 @@ pub fn tests() -> TestSuite {
           "the table configuration has no value encoder",
           InvalidValue,
         ))
-        |> or_fail_with("Should map InvalidValue to Invalid")
+        |> or_fail_with("Expected no value encoder to be invalid input")
       }),
-      it("maps DecodeError to Failed", fn() {
+      it("treats an object that does not decode as a failure", fn() {
         // Arrange
         let error = table.DecodeError(decode.DecodeError("Int", "String", []))
 
         // Act
-        let result = to_error(error)
+        let result = ets_error_to_error(error)
 
         // Assert
         result
@@ -258,14 +266,16 @@ pub fn tests() -> TestSuite {
           "a key or value in the ETS table does not decode with the decoder of the table",
           table.DecodeError(decode.DecodeError("Int", "String", [])),
         ))
-        |> or_fail_with("Should map DecodeError to Failed")
+        |> or_fail_with(
+          "Expected an object that does not decode to be a failure",
+        )
       }),
-      it("maps OperationFailed to Failed with the reason", fn() {
+      it("treats a failed operation as a failure and keeps the reason", fn() {
         // Arrange
         let error = OperationFailed("ETS refused the operation: badarg")
 
         // Act
-        let result = to_error(error)
+        let result = ets_error_to_error(error)
 
         // Assert
         result
@@ -274,7 +284,9 @@ pub fn tests() -> TestSuite {
           "the ETS operation failed: ETS refused the operation: badarg",
           OperationFailed("ETS refused the operation: badarg"),
         ))
-        |> or_fail_with("Should map OperationFailed to Failed")
+        |> or_fail_with(
+          "Expected a failed operation to be a failure with its reason",
+        )
       }),
     ]),
   ])

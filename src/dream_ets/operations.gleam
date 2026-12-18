@@ -79,11 +79,11 @@
 //// under high concurrent load.
 
 import dream_ets/internal.{
-  type EtsFfiError, type EtsTableRef, EmptyTable, EndOfTable, InvalidOperation,
-  SeveralObjects, delete_key, file2tab, insert, lookup, tab2file, take_one,
-  to_dynamic,
+  type EtsFfiError, EmptyTable, EndOfTable, InvalidOperation, SeveralObjects,
+  delete_key, file2tab, insert, lookup, tab2file, take_one, to_dynamic,
 }
 import dream_ets/table
+import dream_ets/table_reference.{type EtsTableRef}
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode.{type DecodeError, DecodeError, at, run}
 import gleam/int.{to_string}
@@ -142,7 +142,7 @@ pub fn set(
   let encoded_key = table.encode_key(table, key)
   let encoded_value = table.encode_value(table, value)
   let object = #(encoded_key, encoded_value)
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
 
   insert(table_ref, to_dynamic(object))
   |> map_error(ffi_error_to_ets_error)
@@ -192,7 +192,7 @@ pub fn get(
   key: k,
 ) -> Result(Option(v), table.EtsError) {
   let encoded_key = table.encode_key(table, key)
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
 
   case lookup(table_ref, encoded_key) {
     Ok([]) -> Ok(None)
@@ -251,7 +251,7 @@ pub fn get_all(
   key: k,
 ) -> Result(List(v), table.EtsError) {
   let encoded_key = table.encode_key(table, key)
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
 
   case lookup(table_ref, encoded_key) {
     Ok(dyn_objects) -> decode_objects(table, dyn_objects)
@@ -293,7 +293,7 @@ pub fn get_all(
 /// ```
 pub fn delete(table: table.Table(k, v), key: k) -> Result(Nil, table.EtsError) {
   let encoded_key = table.encode_key(table, key)
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
 
   delete_key(table_ref, encoded_key)
   |> map_error(ffi_error_to_ets_error)
@@ -352,7 +352,7 @@ pub fn member(
   key: k,
 ) -> Result(Bool, table.EtsError) {
   let encoded_key = table.encode_key(table, key)
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
 
   internal.member(table_ref, encoded_key)
   |> map_error(ffi_error_to_ets_error)
@@ -388,7 +388,7 @@ pub fn member(
 /// }
 /// ```
 pub fn delete_table(table: table.Table(k, v)) -> Result(Nil, table.EtsError) {
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
   internal.delete_table(table_ref)
   |> map_error(ffi_error_to_ets_error)
 }
@@ -434,7 +434,7 @@ pub fn delete_table(table: table.Table(k, v)) -> Result(Nil, table.EtsError) {
 /// - `keys()` - If you need the keys
 /// - `member()` - Check single key existence (O(1))
 pub fn size(table: table.Table(k, v)) -> Result(Int, table.EtsError) {
-  internal.size(table.table_ref(table))
+  internal.size(table.get_table_ref(table))
   |> map_error(ffi_error_to_ets_error)
 }
 
@@ -472,7 +472,7 @@ pub fn size(table: table.Table(k, v)) -> Result(Int, table.EtsError) {
 /// }
 /// ```
 pub fn keys(table: table.Table(k, v)) -> Result(List(k), table.EtsError) {
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
   collect_all_keys(table, table_ref)
 }
 
@@ -511,7 +511,7 @@ pub fn keys(table: table.Table(k, v)) -> Result(List(k), table.EtsError) {
 /// }
 /// ```
 pub fn values(table: table.Table(k, v)) -> Result(List(v), table.EtsError) {
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
   collect_all_values(table, table_ref)
 }
 
@@ -550,7 +550,7 @@ pub fn values(table: table.Table(k, v)) -> Result(List(v), table.EtsError) {
 pub fn to_list(
   table: table.Table(k, v),
 ) -> Result(List(#(k, v)), table.EtsError) {
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
   collect_all_pairs(table, table_ref)
 }
 
@@ -664,7 +664,7 @@ pub fn insert_new(
   let encoded_key = table.encode_key(table, key)
   let encoded_value = table.encode_value(table, value)
   let object = #(encoded_key, encoded_value)
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
 
   internal.insert_new(table_ref, to_dynamic(object))
   |> map_error(ffi_error_to_ets_error)
@@ -788,7 +788,7 @@ pub fn take(
   key: k,
 ) -> Result(Option(v), table.EtsError) {
   let encoded_key = table.encode_key(table, key)
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
 
   case take_one(table_ref, encoded_key) {
     Ok([dyn_object]) -> decode_take_result(table, dyn_object)
@@ -844,7 +844,7 @@ pub fn take_all(
   key: k,
 ) -> Result(List(v), table.EtsError) {
   let encoded_key = table.encode_key(table, key)
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
 
   case internal.take(table_ref, encoded_key) {
     Ok(dyn_objects) -> decode_objects(table, dyn_objects)
@@ -909,7 +909,7 @@ pub fn update_element(
   value: Dynamic,
 ) -> Result(Bool, table.EtsError) {
   let encoded_key = table.encode_key(table, key)
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
 
   internal.update_element(table_ref, encoded_key, pos, value)
   |> map_error(ffi_error_to_ets_error)
@@ -956,7 +956,7 @@ pub fn update_element(
 pub fn delete_all_objects(
   table: table.Table(k, v),
 ) -> Result(Nil, table.EtsError) {
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
   internal.delete_all_objects(table_ref)
   |> map_error(ffi_error_to_ets_error)
 }
@@ -1009,7 +1009,7 @@ pub fn match(
   table: table.Table(k, v),
   pattern: Dynamic,
 ) -> Result(List(Dynamic), table.EtsError) {
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
   internal.match(table_ref, pattern)
   |> map_error(ffi_error_to_ets_error)
 }
@@ -1058,7 +1058,7 @@ pub fn match_object(
   table: table.Table(k, v),
   pattern: Dynamic,
 ) -> Result(List(Dynamic), table.EtsError) {
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
   internal.match_object(table_ref, pattern)
   |> map_error(ffi_error_to_ets_error)
 }
@@ -1116,7 +1116,7 @@ pub fn select(
   table: table.Table(k, v),
   match_spec: Dynamic,
 ) -> Result(List(Dynamic), table.EtsError) {
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
   internal.select(table_ref, match_spec)
   |> map_error(ffi_error_to_ets_error)
 }
@@ -1167,7 +1167,7 @@ pub fn save_to_file(
   table: table.Table(k, v),
   filename: String,
 ) -> Result(Nil, table.EtsError) {
-  let table_ref = table.table_ref(table)
+  let table_ref = table.get_table_ref(table)
   tab2file(table_ref, filename)
   |> map_error(ffi_error_to_ets_error)
 }

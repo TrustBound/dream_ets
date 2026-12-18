@@ -406,7 +406,7 @@ pub fn tests() -> TestSuite {
       }),
       it("new_users names the table", fn() {
         // Act
-        let result = doc_config.new_users() |> result.map(table.table_name)
+        let result = doc_config.new_users() |> result.map(table.get_table_name)
 
         // Assert
         result
@@ -453,7 +453,7 @@ pub fn tests() -> TestSuite {
       it("builtin_key_encoder names the table", fn() {
         // Act
         let result =
-          doc_config.builtin_key_encoder() |> result.map(table.table_name)
+          doc_config.builtin_key_encoder() |> result.map(table.get_table_name)
 
         // Assert
         result
@@ -474,7 +474,7 @@ pub fn tests() -> TestSuite {
       it("builtin_value_encoder names the table", fn() {
         // Act
         let result =
-          doc_config.builtin_value_encoder() |> result.map(table.table_name)
+          doc_config.builtin_value_encoder() |> result.map(table.get_table_name)
 
         // Assert
         result

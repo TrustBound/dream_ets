@@ -34,7 +34,7 @@ Keys and values have types, and a table starts from a few lines of config. [Read
 | ✅ **Errors as values**      | Every function returns `Result(_, EtsError)`: `TableNotFound`, `DecodeError` and four more                                          |
 | 🧱 **Builder config**        | Chain `config.new`, `config.key_string`, `config.value_string` and `config.create` in a pipe; the order of settings does not matter |
 | 🗂️ **Four table types**      | `set`, `ordered_set`, `bag` and `duplicate_bag`, as in ETS                                                                          |
-| 🧩 **Shared errors**         | `table.to_error` maps an `EtsError` to `dream_errors.Error`, the error type of the Dream packages                                  |
+| 🧩 **Shared errors**         | `table.ets_error_to_error` maps an `EtsError` to `dream_errors.Error`, the error type of the Dream packages                        |
 
 ### Counters, locks and queues
 

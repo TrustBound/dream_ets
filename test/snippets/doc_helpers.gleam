@@ -17,7 +17,7 @@ pub fn quick_start() -> Result(#(Int, String), table.EtsError) {
   // Create a string-to-string cache
   use cache <- result.try(helpers.new_string_table("doc_helpers_user_cache"))
 
-  Ok(#(count, table.table_name(cache)))
+  Ok(#(count, table.get_table_name(cache)))
 }
 
 pub fn count_page_views() -> Result(List(Int), table.EtsError) {
@@ -37,7 +37,7 @@ pub fn counter_with_builder() -> Result(String, table.EtsError) {
     |> config.counter()
     |> config.create(),
   )
-  Ok(table.table_name(counter))
+  Ok(table.get_table_name(counter))
 }
 
 pub fn cache_user() -> Result(option.Option(String), table.EtsError) {
@@ -56,7 +56,7 @@ pub fn string_table_with_builder() -> Result(String, table.EtsError) {
     |> config.value_string()
     |> config.create(),
   )
-  Ok(table.table_name(cache))
+  Ok(table.get_table_name(cache))
 }
 
 pub fn count_requests() -> Result(List(Int), table.EtsError) {

@@ -479,7 +479,7 @@ pub fn tests() -> TestSuite {
 
 The first test checks expiry without a clock. The second one checks that a fresh entry still answers when the source fails. The stub loader `database_down` would make the test fail if `get_profile` called it.
 
-To test the decode path, write an old entry through a second view of the same table. `table.new_table(table.table_ref(cache), name, ...)` with the `String` encoders gives you that view. Then `lookup` must return `Ok(None)`.
+To test the decode path, write an old entry through a second view of the same table. `table.new_table(table.get_table_ref(cache), name, ...)` with the `String` encoders gives you that view. Then `lookup` must return `Ok(None)`.
 
 ## Common pitfalls
 

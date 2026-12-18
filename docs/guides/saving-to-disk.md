@@ -125,7 +125,7 @@ fn create_settings(name: String) -> Result(Table(String, String), EtsError) {
 
 There are two functions here, for two jobs:
 
-- `load_settings` loads the file and returns a `Table(String, String)`. Give `table.new_table` the same encoders and decoders that the table had when you saved it. The `name` argument only sets what `table.table_name` returns. The table keeps the name it has in the file.
+- `load_settings` loads the file and returns a `Table(String, String)`. Give `table.new_table` the same encoders and decoders that the table had when you saved it. The `name` argument only sets what `table.get_table_name` returns. The table keeps the name it has in the file.
 - `load_or_create_settings` is what you call from `main`. On the very first run there is no file, so it creates an empty table instead. Any other error goes back to the caller, because a file that exists but does not load needs a person to look at it.
 
 `load_from_file` reports a missing file as `OperationFailed` with the Erlang reason in the text, such as `{read_error,{file_error,"build/settings.ets",enoent}}`. `enoent` is the Erlang code for "no such file". There is no separate error for it, so `load_or_create_settings` looks for that code in the message.
