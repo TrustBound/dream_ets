@@ -12,7 +12,7 @@ pub fn extract_table_name(
 ) -> MatchResult(String) {
   case result {
     MatchFailed(failure) -> MatchFailed(failure)
-    MatchOk(Ok(tab)) -> MatchOk(table.table_name(tab))
+    MatchOk(Ok(tab)) -> MatchOk(table.get_table_name(tab))
     MatchOk(Error(error)) -> table_creation_failed(error)
   }
 }

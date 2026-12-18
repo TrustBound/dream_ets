@@ -99,7 +99,7 @@ The texts of `OperationFailed` that you will meet:
 
 ### The shared error type
 
-`table.to_error` maps an `EtsError` to `dream_errors.Error(EtsError)`, the error type that the Dream packages share. An app can then handle the errors of several packages with one type. The `EtsError` stays whole as the cause, except for `NotFound`, which has no cause.
+`table.ets_error_to_error` maps an `EtsError` to `dream_errors.Error(EtsError)`, the error type that the Dream packages share. An app can then handle the errors of several packages with one type. The `EtsError` stays whole as the cause of every error, `NotFound` too.
 
 | `EtsError` | `dream_errors.Error` | Message |
 |:---|:---|:---|
@@ -134,7 +134,7 @@ These functions give you ETS features that the typed API does not cover. They ta
 | [`operations.match_object(table, pattern)`](https://hexdocs.pm/dream_ets/dream_ets/operations.html#match_object) | Returns each whole `{key, value}` entry that matches an Erlang match pattern. |
 | [`operations.select(table, match_spec)`](https://hexdocs.pm/dream_ets/dream_ets/operations.html#select) | Runs an Erlang match specification, for queries with conditions. |
 | [`operations.update_element(table, key, position, value)`](https://hexdocs.pm/dream_ets/dream_ets/operations.html#update_element) | Replaces one element of the stored `{key, value}` tuple in place. Position 2 is the value. Returns `Ok(False)` when the key is not there. |
-| [`table.table_name(table)`](https://hexdocs.pm/dream_ets/dream_ets/table.html#table_name) | The name that the `Table` value carries. |
-| [`table.table_ref(table)`](https://hexdocs.pm/dream_ets/dream_ets/table.html#table_ref) | The raw ETS reference of the table. |
+| [`table.get_table_name(table)`](https://hexdocs.pm/dream_ets/dream_ets/table.html#get_table_name) | The name that the `Table` value carries. |
+| [`table.get_table_ref(table)`](https://hexdocs.pm/dream_ets/dream_ets/table.html#get_table_ref) | The raw ETS reference of the table. |
 | [`table.new_table(ref, name, ...)`](https://hexdocs.pm/dream_ets/dream_ets/table.html#new_table) | Makes a typed `Table` from a raw reference, for example after `load_from_file`. [Saving a table to disk](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/saving-to-disk.md#step-2-load-the-table-at-start-up) uses it. |
 | [`table.encode_key`](https://hexdocs.pm/dream_ets/dream_ets/table.html#encode_key), [`table.decode_key`](https://hexdocs.pm/dream_ets/dream_ets/table.html#decode_key), [`table.encode_value`](https://hexdocs.pm/dream_ets/dream_ets/table.html#encode_value), [`table.decode_value`](https://hexdocs.pm/dream_ets/dream_ets/table.html#decode_value) | Run the encoders and decoders of a table by hand, for example to build a match pattern with a typed key. |

@@ -17,7 +17,7 @@
 ////   // Create a string-to-string cache
 ////   use cache <- result.try(helpers.new_string_table("doc_helpers_user_cache"))
 ////
-////   Ok(#(count, table.table_name(cache)))
+////   Ok(#(count, table.get_table_name(cache)))
 //// }
 //// ```
 ////
@@ -82,7 +82,7 @@ import dream_ets/table
 ///     |> config.counter()
 ///     |> config.create(),
 ///   )
-///   Ok(table.table_name(counter))
+///   Ok(table.get_table_name(counter))
 /// }
 /// ```
 ///
@@ -142,7 +142,7 @@ pub fn new_counter(
 ///     |> config.value_string()
 ///     |> config.create(),
 ///   )
-///   Ok(table.table_name(cache))
+///   Ok(table.get_table_name(cache))
 /// }
 /// ```
 ///
@@ -287,7 +287,12 @@ pub fn increment_by(
   // A key that is not in the table starts at 0
   let default_object = to_dynamic(#(encoded_key, table.encode_value(table, 0)))
   case
-    update_counter(table.table_ref(table), encoded_key, amount, default_object)
+    update_counter(
+      table.get_table_ref(table),
+      encoded_key,
+      amount,
+      default_object,
+    )
   {
     Ok(new_value) -> Ok(new_value)
     Error(InvalidOperation(message)) ->

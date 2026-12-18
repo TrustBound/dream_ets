@@ -42,9 +42,9 @@ pub fn quick_start() -> Result(List(String), table.EtsError) {
   )
 
   Ok([
-    table.table_name(users),
-    table.table_name(counter),
-    table.table_name(cache),
+    table.get_table_name(users),
+    table.get_table_name(counter),
+    table.get_table_name(cache),
   ])
 }
 
@@ -240,7 +240,7 @@ pub fn create_tables() -> Result(List(String), table.EtsError) {
     |> config.create(),
   )
 
-  Ok([table.table_name(users), table.table_name(cache)])
+  Ok([table.get_table_name(users), table.get_table_name(cache)])
 }
 
 pub fn tag_bag() -> Result(table.Table(String, String), table.EtsError) {

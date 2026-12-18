@@ -639,8 +639,8 @@ fn mixed_step(
 // meets a value that is not an Int.
 fn int_view(names: table.Table(String, String)) -> table.Table(String, Int) {
   table.new_table(
-    table.table_ref(names),
-    table.table_name(names),
+    table.get_table_ref(names),
+    table.get_table_name(names),
     encoders.string_encoder,
     encoders.string_decoder(),
     encoders.int_encoder,
