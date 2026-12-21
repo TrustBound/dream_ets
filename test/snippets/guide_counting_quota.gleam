@@ -4,10 +4,10 @@
 //// the new total afterwards, so many processes cannot spend more than the
 //// quota together.
 
-import dream_ets/helpers
+import dream_ets/helpers.{decrement, decrement_by, increment_by}
 import dream_ets/table.{type EtsError, type Table}
-import gleam/int
-import gleam/result
+import gleam/int.{max}
+import gleam/result.{map_error, try}
 
 pub const daily_credits = 100
 
@@ -24,14 +24,22 @@ pub fn spend(
   cost: Int,
 ) -> Result(Int, SpendError) {
   // Spend first: the new total includes every request that came before
-  use total <- result.try(
-    helpers.increment_by(spent, user_id, cost)
-    |> result.map_error(StorageFailed),
+  use total <- try(
+    increment_by(spent, user_id, cost)
+    |> map_error(StorageFailed),
   )
   case total > daily_credits {
     False -> Ok(daily_credits - total)
     True -> give_back(spent, user_id, cost, total)
   }
+}
+
+/// Gives one credit back, for example for a request that failed.
+pub fn refund_one(
+  spent: Table(String, Int),
+  user_id: String,
+) -> Result(Int, EtsError) {
+  decrement(spent, user_id)
 }
 
 fn give_back(
@@ -43,17 +51,9 @@ fn give_back(
   // Put the credits back, then report what was left before this request.
   // Other refused requests can still hold credits for a moment, so the
   // number can be below zero. Report 0 then.
-  use _ <- result.try(
-    helpers.decrement_by(spent, user_id, cost)
-    |> result.map_error(StorageFailed),
+  use _ <- try(
+    decrement_by(spent, user_id, cost)
+    |> map_error(StorageFailed),
   )
-  Error(NotEnoughCredits(left: int.max(0, daily_credits - total + cost)))
-}
-
-/// Gives one credit back, for example for a request that failed.
-pub fn refund_one(
-  spent: Table(String, Int),
-  user_id: String,
-) -> Result(Int, EtsError) {
-  helpers.decrement(spent, user_id)
+  Error(NotEnoughCredits(left: max(0, daily_credits - total + cost)))
 }

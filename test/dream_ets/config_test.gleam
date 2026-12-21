@@ -3,10 +3,15 @@
 //// The option tests read the options back from ETS with
 //// `fixtures/ets_info`, so they check what `config.create` gave to ETS.
 
-import dream_ets/config
-import dream_ets/encoders
-import dream_ets/internal
-import dream_ets/operations
+import dream_ets/config.{
+  access, access_private, access_protected, access_public, compressed, counter,
+  create, key, key_string, new, read_concurrency, table_type, table_type_bag,
+  table_type_duplicate_bag, table_type_ordered_set, table_type_set, value,
+  value_string, write_concurrency,
+}
+import dream_ets/encoders.{bool_decoder, bool_encoder, int_decoder, int_encoder}
+import dream_ets/internal.{OptionsRejected, new_table}
+import dream_ets/operations.{get, keys, set, to_list, values}
 import dream_ets/table.{
   InvalidKey, InvalidValue, OperationFailed, TableAlreadyExists,
 }
@@ -15,9 +20,9 @@ import dream_test/suite.{type TestSuite}
 import dream_test/unit.{describe, group, it}
 import fixtures/ets_info.{table_info}
 import gleam/dynamic
-import gleam/option
+import gleam/option.{Some}
 import gleam/result
-import gleam/string
+import gleam/string.{repeat}
 import matchers/extract_table_name.{extract_table_name}
 
 pub fn tests() -> TestSuite {
@@ -26,12 +31,12 @@ pub fn tests() -> TestSuite {
       it("creates a table with the given name", fn() {
         // Arrange
         let config_value =
-          config.new("config_new_name")
-          |> config.key_string()
-          |> config.value_string()
+          new("config_new_name")
+          |> key_string()
+          |> value_string()
 
         // Act
-        let result = config.create(config_value)
+        let result = create(config_value)
 
         // Assert
         result
@@ -43,13 +48,13 @@ pub fn tests() -> TestSuite {
       it("creates a named table", fn() {
         // Arrange
         let config_value =
-          config.new("config_new_named")
-          |> config.key_string()
-          |> config.value_string()
+          new("config_new_named")
+          |> key_string()
+          |> value_string()
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "named_table"))
 
         // Assert
@@ -61,13 +66,13 @@ pub fn tests() -> TestSuite {
       it("uses the set table type by default", fn() {
         // Arrange
         let config_value =
-          config.new("config_new_type")
-          |> config.key_string()
-          |> config.value_string()
+          new("config_new_type")
+          |> key_string()
+          |> value_string()
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "type"))
 
         // Assert
@@ -79,13 +84,13 @@ pub fn tests() -> TestSuite {
       it("uses public access by default", fn() {
         // Arrange
         let config_value =
-          config.new("config_new_access")
-          |> config.key_string()
-          |> config.value_string()
+          new("config_new_access")
+          |> key_string()
+          |> value_string()
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "protection"))
 
         // Assert
@@ -97,13 +102,13 @@ pub fn tests() -> TestSuite {
       it("uses key position 1 by default", fn() {
         // Arrange
         let config_value =
-          config.new("config_new_keypos")
-          |> config.key_string()
-          |> config.value_string()
+          new("config_new_keypos")
+          |> key_string()
+          |> value_string()
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "keypos"))
 
         // Assert
@@ -115,13 +120,13 @@ pub fn tests() -> TestSuite {
       it("turns read concurrency off by default", fn() {
         // Arrange
         let config_value =
-          config.new("config_new_read")
-          |> config.key_string()
-          |> config.value_string()
+          new("config_new_read")
+          |> key_string()
+          |> value_string()
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "read_concurrency"))
 
         // Assert
@@ -133,13 +138,13 @@ pub fn tests() -> TestSuite {
       it("turns write concurrency off by default", fn() {
         // Arrange
         let config_value =
-          config.new("config_new_write")
-          |> config.key_string()
-          |> config.value_string()
+          new("config_new_write")
+          |> key_string()
+          |> value_string()
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "write_concurrency"))
 
         // Assert
@@ -151,13 +156,13 @@ pub fn tests() -> TestSuite {
       it("turns compression off by default", fn() {
         // Arrange
         let config_value =
-          config.new("config_new_compressed")
-          |> config.key_string()
-          |> config.value_string()
+          new("config_new_compressed")
+          |> key_string()
+          |> value_string()
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "compressed"))
 
         // Assert
@@ -171,14 +176,14 @@ pub fn tests() -> TestSuite {
       it("creates a set table", fn() {
         // Arrange
         let config_value =
-          config.new("config_type_set")
-          |> config.key_string()
-          |> config.value_string()
-          |> config.table_type(config.table_type_set())
+          new("config_type_set")
+          |> key_string()
+          |> value_string()
+          |> table_type(table_type_set())
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "type"))
 
         // Assert
@@ -190,14 +195,14 @@ pub fn tests() -> TestSuite {
       it("creates an ordered_set table", fn() {
         // Arrange
         let config_value =
-          config.new("config_type_ordered_set")
-          |> config.key_string()
-          |> config.value_string()
-          |> config.table_type(config.table_type_ordered_set())
+          new("config_type_ordered_set")
+          |> key_string()
+          |> value_string()
+          |> table_type(table_type_ordered_set())
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "type"))
 
         // Assert
@@ -209,14 +214,14 @@ pub fn tests() -> TestSuite {
       it("creates a bag table", fn() {
         // Arrange
         let config_value =
-          config.new("config_type_bag")
-          |> config.key_string()
-          |> config.value_string()
-          |> config.table_type(config.table_type_bag())
+          new("config_type_bag")
+          |> key_string()
+          |> value_string()
+          |> table_type(table_type_bag())
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "type"))
 
         // Assert
@@ -228,14 +233,14 @@ pub fn tests() -> TestSuite {
       it("creates a duplicate_bag table", fn() {
         // Arrange
         let config_value =
-          config.new("config_type_duplicate_bag")
-          |> config.key_string()
-          |> config.value_string()
-          |> config.table_type(config.table_type_duplicate_bag())
+          new("config_type_duplicate_bag")
+          |> key_string()
+          |> value_string()
+          |> table_type(table_type_duplicate_bag())
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "type"))
 
         // Assert
@@ -249,14 +254,14 @@ pub fn tests() -> TestSuite {
       it("creates a public table", fn() {
         // Arrange
         let config_value =
-          config.new("config_access_public")
-          |> config.key_string()
-          |> config.value_string()
-          |> config.access(config.access_public())
+          new("config_access_public")
+          |> key_string()
+          |> value_string()
+          |> access(access_public())
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "protection"))
 
         // Assert
@@ -268,14 +273,14 @@ pub fn tests() -> TestSuite {
       it("creates a protected table", fn() {
         // Arrange
         let config_value =
-          config.new("config_access_protected")
-          |> config.key_string()
-          |> config.value_string()
-          |> config.access(config.access_protected())
+          new("config_access_protected")
+          |> key_string()
+          |> value_string()
+          |> access(access_protected())
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "protection"))
 
         // Assert
@@ -287,14 +292,14 @@ pub fn tests() -> TestSuite {
       it("creates a private table", fn() {
         // Arrange
         let config_value =
-          config.new("config_access_private")
-          |> config.key_string()
-          |> config.value_string()
-          |> config.access(config.access_private())
+          new("config_access_private")
+          |> key_string()
+          |> value_string()
+          |> access(access_private())
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "protection"))
 
         // Assert
@@ -308,15 +313,15 @@ pub fn tests() -> TestSuite {
       it("turns read concurrency on when write concurrency is also on", fn() {
         // Arrange
         let config_value =
-          config.new("concurrency_both_read")
-          |> config.key_string()
-          |> config.value_string()
-          |> config.read_concurrency(True)
-          |> config.write_concurrency(True)
+          new("concurrency_both_read")
+          |> key_string()
+          |> value_string()
+          |> read_concurrency(True)
+          |> write_concurrency(True)
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "read_concurrency"))
 
         // Assert
@@ -328,14 +333,14 @@ pub fn tests() -> TestSuite {
       it("turns read concurrency on", fn() {
         // Arrange
         let config_value =
-          config.new("config_read_concurrency")
-          |> config.key_string()
-          |> config.value_string()
-          |> config.read_concurrency(True)
+          new("config_read_concurrency")
+          |> key_string()
+          |> value_string()
+          |> read_concurrency(True)
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "read_concurrency"))
 
         // Assert
@@ -349,15 +354,15 @@ pub fn tests() -> TestSuite {
       it("turns write concurrency on when read concurrency is also on", fn() {
         // Arrange
         let config_value =
-          config.new("concurrency_both_write")
-          |> config.key_string()
-          |> config.value_string()
-          |> config.read_concurrency(True)
-          |> config.write_concurrency(True)
+          new("concurrency_both_write")
+          |> key_string()
+          |> value_string()
+          |> read_concurrency(True)
+          |> write_concurrency(True)
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "write_concurrency"))
 
         // Assert
@@ -369,14 +374,14 @@ pub fn tests() -> TestSuite {
       it("turns write concurrency on", fn() {
         // Arrange
         let config_value =
-          config.new("config_write_concurrency")
-          |> config.key_string()
-          |> config.value_string()
-          |> config.write_concurrency(True)
+          new("config_write_concurrency")
+          |> key_string()
+          |> value_string()
+          |> write_concurrency(True)
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "write_concurrency"))
 
         // Assert
@@ -390,14 +395,14 @@ pub fn tests() -> TestSuite {
       it("turns compression on", fn() {
         // Arrange
         let config_value =
-          config.new("config_compressed")
-          |> config.key_string()
-          |> config.value_string()
-          |> config.compressed(True)
+          new("config_compressed")
+          |> key_string()
+          |> value_string()
+          |> compressed(True)
 
         // Act
         let result =
-          config.create(config_value)
+          create(config_value)
           |> result.map(table_info(_, "compressed"))
 
         // Assert
@@ -411,21 +416,21 @@ pub fn tests() -> TestSuite {
       it("stores keys with the given encoder", fn() {
         // Arrange
         let config_value =
-          config.new("config_key_custom")
-          |> config.key(encoders.int_encoder, encoders.int_decoder())
-          |> config.value_string()
+          new("config_key_custom")
+          |> key(int_encoder, int_decoder())
+          |> value_string()
 
         // Act
         let result = {
-          use created <- result.try(config.create(config_value))
-          use _ <- result.try(operations.set(created, 42, "answer"))
-          operations.get(created, 42)
+          use created <- result.try(create(config_value))
+          use _ <- result.try(set(created, 42, "answer"))
+          get(created, 42)
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some("answer")))
+        |> be_equal(Ok(Some("answer")))
         |> or_fail_with("Should store the value under the Int key")
       }),
     ]),
@@ -433,21 +438,21 @@ pub fn tests() -> TestSuite {
       it("stores values with the given encoder", fn() {
         // Arrange
         let config_value =
-          config.new("config_value_custom")
-          |> config.key_string()
-          |> config.value(encoders.bool_encoder, encoders.bool_decoder())
+          new("config_value_custom")
+          |> key_string()
+          |> value(bool_encoder, bool_decoder())
 
         // Act
         let result = {
-          use created <- result.try(config.create(config_value))
-          use _ <- result.try(operations.set(created, "enabled", True))
-          operations.get(created, "enabled")
+          use created <- result.try(create(config_value))
+          use _ <- result.try(set(created, "enabled", True))
+          get(created, "enabled")
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some(True)))
+        |> be_equal(Ok(Some(True)))
         |> or_fail_with("Should store the Bool value")
       }),
     ]),
@@ -455,15 +460,15 @@ pub fn tests() -> TestSuite {
       it("stores String keys", fn() {
         // Arrange
         let config_value =
-          config.new("config_key_string")
-          |> config.key_string()
-          |> config.value(encoders.int_encoder, encoders.int_decoder())
+          new("config_key_string")
+          |> key_string()
+          |> value(int_encoder, int_decoder())
 
         // Act
         let result = {
-          use created <- result.try(config.create(config_value))
-          use _ <- result.try(operations.set(created, "visits", 3))
-          operations.keys(created)
+          use created <- result.try(create(config_value))
+          use _ <- result.try(set(created, "visits", 3))
+          keys(created)
         }
 
         // Assert
@@ -477,15 +482,15 @@ pub fn tests() -> TestSuite {
       it("stores String values", fn() {
         // Arrange
         let config_value =
-          config.new("config_value_string")
-          |> config.key(encoders.int_encoder, encoders.int_decoder())
-          |> config.value_string()
+          new("config_value_string")
+          |> key(int_encoder, int_decoder())
+          |> value_string()
 
         // Act
         let result = {
-          use created <- result.try(config.create(config_value))
-          use _ <- result.try(operations.set(created, 1, "first"))
-          operations.values(created)
+          use created <- result.try(create(config_value))
+          use _ <- result.try(set(created, 1, "first"))
+          values(created)
         }
 
         // Assert
@@ -499,14 +504,14 @@ pub fn tests() -> TestSuite {
       it("stores Int values under String keys", fn() {
         // Arrange
         let config_value =
-          config.new("config_counter")
-          |> config.counter()
+          new("config_counter")
+          |> counter()
 
         // Act
         let result = {
-          use created <- result.try(config.create(config_value))
-          use _ <- result.try(operations.set(created, "hits", 7))
-          operations.to_list(created)
+          use created <- result.try(create(config_value))
+          use _ <- result.try(set(created, "hits", 7))
+          to_list(created)
         }
 
         // Assert
@@ -519,10 +524,10 @@ pub fn tests() -> TestSuite {
     group("create", [
       it("returns InvalidKey when the key encoder is missing", fn() {
         // Arrange
-        let config_value = config.new("config_create_no_key")
+        let config_value = new("config_create_no_key")
 
         // Act
-        let result = config.create(config_value)
+        let result = create(config_value)
 
         // Assert
         result
@@ -533,11 +538,11 @@ pub fn tests() -> TestSuite {
       it("returns InvalidValue when the value encoder is missing", fn() {
         // Arrange
         let config_value =
-          config.new("config_create_no_value")
-          |> config.key_string()
+          new("config_create_no_value")
+          |> key_string()
 
         // Act
-        let result = config.create(config_value)
+        let result = create(config_value)
 
         // Assert
         result
@@ -548,14 +553,14 @@ pub fn tests() -> TestSuite {
       it("returns TableAlreadyExists when the name is in use", fn() {
         // Arrange
         let config_value =
-          config.new("config_create_duplicate")
-          |> config.key_string()
-          |> config.value_string()
+          new("config_create_duplicate")
+          |> key_string()
+          |> value_string()
 
         // Act
         let result = {
-          use _first <- result.try(config.create(config_value))
-          config.create(config_value)
+          use _first <- result.try(create(config_value))
+          create(config_value)
         }
 
         // Assert
@@ -567,12 +572,12 @@ pub fn tests() -> TestSuite {
       it("returns OperationFailed for a name of more than 255 characters", fn() {
         // Arrange
         let config_value =
-          config.new(string.repeat("a", 256))
-          |> config.key_string()
-          |> config.value_string()
+          new(repeat("a", 256))
+          |> key_string()
+          |> value_string()
 
         // Act
-        let result = config.create(config_value)
+        let result = create(config_value)
 
         // Assert
         result
@@ -592,16 +597,14 @@ pub fn tests() -> TestSuite {
 
           // Act
           let result =
-            internal.new_table("config_new_table_rejected", options)
+            new_table("config_new_table_rejected", options)
             |> result.replace(Nil)
 
           // Assert
           result
           |> should
           |> be_equal(
-            Error(internal.OptionsRejected(
-              "ETS rejected the table options: badarg",
-            )),
+            Error(OptionsRejected("ETS rejected the table options: badarg")),
           )
           |> or_fail_with("Should return OptionsRejected for a bad option")
         },

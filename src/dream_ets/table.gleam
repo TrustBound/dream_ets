@@ -6,22 +6,22 @@
 ////
 //// ## Quick Start
 ////
-//// ### Create tables <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L15-L28"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+//// ### Create tables <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_table.gleam#L20-L33"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ////
 //// ```gleam
-//// pub fn create_tables() -> Result(#(String, String), table.EtsError) {
+//// pub fn create_tables() -> Result(#(String, String), EtsError) {
 ////   // Create a table using the builder
-////   use cache <- result.try(
-////     config.new("doc_table_cache")
-////     |> config.key_string()
-////     |> config.value_string()
-////     |> config.create(),
+////   use cache <- try(
+////     new("doc_table_cache")
+////     |> key_string()
+////     |> value_string()
+////     |> create(),
 ////   )
 ////
 ////   // Or use convenience functions
-////   use counter <- result.try(helpers.new_counter("doc_table_counts"))
+////   use counter <- try(new_counter("doc_table_counts"))
 ////
-////   Ok(#(table.get_table_name(cache), table.get_table_name(counter)))
+////   Ok(#(get_table_name(cache), get_table_name(counter)))
 //// }
 //// ```
 ////
@@ -55,22 +55,22 @@ import gleam/result.{map_error, unwrap}
 ///
 /// ## Example
 ///
-/// ### Use typed operations <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L30-L43"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Use typed operations <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_table.gleam#L35-L48"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn typed_operations() -> Result(option.Option(String), table.EtsError) {
+/// pub fn typed_operations() -> Result(Option(String), EtsError) {
 ///   // Create a string-to-string table
-///   use cache <- result.try(
-///     config.new("doc_table_typed")
-///     |> config.key_string()
-///     |> config.value_string()
-///     |> config.create(),
+///   use cache <- try(
+///     new("doc_table_typed")
+///     |> key_string()
+///     |> value_string()
+///     |> create(),
 ///   )
 ///
 ///   // Type-safe operations
-///   use _ <- result.try(operations.set(cache, "user:123", "Alice"))
+///   use _ <- try(set(cache, "user:123", "Alice"))
 ///   // operations.set(cache, 123, "Alice") does not compile: 123 is not a String
-///   operations.get(cache, "user:123")
+///   get(cache, "user:123")
 /// }
 /// ```
 pub opaque type Table(key, value) {
@@ -126,7 +126,7 @@ pub type EtsError {
 ///
 /// ## Example
 ///
-/// ### Map a lookup error to the shared error <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_to_error.gleam#L5-L17"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Map a lookup error to the shared error <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_to_error.gleam#L5-L17"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// import dream_errors.{type Error}
@@ -168,18 +168,18 @@ pub fn ets_error_to_error(error: EtsError) -> Error(EtsError) {
 ///
 /// ## Example
 ///
-/// ### Compare table references <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L45-L54"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Compare table references <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_table.gleam#L50-L59"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn same_table_after_load(
-///   cache: table.Table(String, String),
+///   cache: Table(String, String),
 ///   filename: String,
-/// ) -> Result(Bool, table.EtsError) {
-///   use _ <- result.try(operations.save_to_file(cache, filename))
-///   use _ <- result.try(operations.delete_table(cache))
-///   use loaded <- result.try(operations.load_from_file(filename))
+/// ) -> Result(Bool, EtsError) {
+///   use _ <- try(save_to_file(cache, filename))
+///   use _ <- try(delete_table(cache))
+///   use loaded <- try(load_from_file(filename))
 ///   // A loaded named table has the reference of the table that was saved
-///   Ok(loaded == table.get_table_ref(cache))
+///   Ok(loaded == get_table_ref(cache))
 /// }
 /// ```
 pub fn get_table_ref(table: Table(k, v)) -> EtsTableRef {
@@ -202,12 +202,12 @@ pub fn get_table_ref(table: Table(k, v)) -> EtsTableRef {
 ///
 /// ## Example
 ///
-/// ### Read the table name <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L56-L59"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read the table name <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_table.gleam#L61-L64"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn cache_name() -> Result(String, table.EtsError) {
-///   use cache <- result.try(helpers.new_string_table("doc_table_named"))
-///   Ok(table.get_table_name(cache))
+/// pub fn cache_name() -> Result(String, EtsError) {
+///   use cache <- try(new_string_table("doc_table_named"))
+///   Ok(get_table_name(cache))
 /// }
 /// ```
 pub fn get_table_name(table: Table(k, v)) -> String {
@@ -245,12 +245,12 @@ pub fn table_name(table: Table(k, v)) -> String {
 ///
 /// ## Example
 ///
-/// ### Encode a key <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L61-L64"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Encode a key <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_table.gleam#L66-L69"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn stored_key(cache: table.Table(String, String)) -> dynamic.Dynamic {
+/// pub fn stored_key(cache: Table(String, String)) -> Dynamic {
 ///   // This is the key as ETS stores it
-///   table.encode_key(cache, "user:123")
+///   encode_key(cache, "user:123")
 /// }
 /// ```
 pub fn encode_key(table: Table(k, v), key: k) -> Dynamic {
@@ -275,13 +275,11 @@ pub fn encode_key(table: Table(k, v), key: k) -> Dynamic {
 ///
 /// ## Example
 ///
-/// ### Decode a key <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L66-L70"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Decode a key <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_table.gleam#L71-L73"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn read_key(
-///   cache: table.Table(String, String),
-/// ) -> Result(String, decode.DecodeError) {
-///   table.decode_key(cache, dynamic.string("user:123"))
+/// pub fn read_key(cache: Table(String, String)) -> Result(String, DecodeError) {
+///   decode_key(cache, string("user:123"))
 /// }
 /// ```
 pub fn decode_key(
@@ -291,16 +289,6 @@ pub fn decode_key(
   let Table(_, _, _, decoder, _, _) = table
   run(dyn, decoder)
   |> map_error(extract_first_decode_error)
-}
-
-fn extract_first_decode_error(
-  errors: List(decode.DecodeError),
-) -> decode.DecodeError {
-  // A failed decode always reports at least one error. The fallback value
-  // only makes the function total.
-  errors
-  |> first
-  |> unwrap(decode.DecodeError("key", "decoding failed", []))
 }
 
 /// Encode a value for storage
@@ -319,12 +307,12 @@ fn extract_first_decode_error(
 ///
 /// ## Example
 ///
-/// ### Encode a value <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L72-L75"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Encode a value <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_table.gleam#L75-L78"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn stored_value(cache: table.Table(String, String)) -> dynamic.Dynamic {
+/// pub fn stored_value(cache: Table(String, String)) -> Dynamic {
 ///   // This is the value as ETS stores it
-///   table.encode_value(cache, "Alice")
+///   encode_value(cache, "Alice")
 /// }
 /// ```
 pub fn encode_value(table: Table(k, v), value: v) -> Dynamic {
@@ -349,13 +337,11 @@ pub fn encode_value(table: Table(k, v), value: v) -> Dynamic {
 ///
 /// ## Example
 ///
-/// ### Decode a value <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L77-L81"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Decode a value <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_table.gleam#L80-L82"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn read_value(
-///   cache: table.Table(String, String),
-/// ) -> Result(String, decode.DecodeError) {
-///   table.decode_value(cache, dynamic.string("Alice"))
+/// pub fn read_value(cache: Table(String, String)) -> Result(String, DecodeError) {
+///   decode_value(cache, string("Alice"))
 /// }
 /// ```
 pub fn decode_value(
@@ -365,16 +351,6 @@ pub fn decode_value(
   let Table(_, _, _, _, _, decoder) = table
   run(dyn, decoder)
   |> map_error(extract_first_value_decode_error)
-}
-
-fn extract_first_value_decode_error(
-  errors: List(decode.DecodeError),
-) -> decode.DecodeError {
-  // A failed decode always reports at least one error. The fallback value
-  // only makes the function total.
-  errors
-  |> first
-  |> unwrap(decode.DecodeError("value", "decoding failed", []))
 }
 
 /// Create a new Table instance
@@ -397,24 +373,22 @@ fn extract_first_value_decode_error(
 ///
 /// ## Example
 ///
-/// ### Give a loaded table its types <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_table.gleam#L83-L98"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Give a loaded table its types <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_table.gleam#L84-L97"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn typed_view(
-///   filename: String,
-/// ) -> Result(option.Option(String), table.EtsError) {
-///   use table_ref <- result.try(operations.load_from_file(filename))
+/// pub fn typed_view(filename: String) -> Result(Option(String), EtsError) {
+///   use table_ref <- try(load_from_file(filename))
 ///   // Give the loaded table its key and value types
 ///   let users =
-///     table.new_table(
+///     new_table(
 ///       table_ref,
 ///       "doc_table_loaded",
-///       encoders.string_encoder,
-///       encoders.string_decoder(),
-///       encoders.string_encoder,
-///       encoders.string_decoder(),
+///       string_encoder,
+///       string_decoder(),
+///       string_encoder,
+///       string_decoder(),
 ///     )
-///   operations.get(users, "user:123")
+///   get(users, "user:123")
 /// }
 /// ```
 pub fn new_table(
@@ -433,4 +407,24 @@ pub fn new_table(
     value_encoder: value_encoder,
     value_decoder: value_decoder,
   )
+}
+
+fn extract_first_decode_error(
+  errors: List(decode.DecodeError),
+) -> decode.DecodeError {
+  // A failed decode always reports at least one error. The fallback value
+  // only makes the function total.
+  errors
+  |> first
+  |> unwrap(decode.DecodeError("key", "decoding failed", []))
+}
+
+fn extract_first_value_decode_error(
+  errors: List(decode.DecodeError),
+) -> decode.DecodeError {
+  // A failed decode always reports at least one error. The fallback value
+  // only makes the function total.
+  errors
+  |> first
+  |> unwrap(decode.DecodeError("value", "decoding failed", []))
 }

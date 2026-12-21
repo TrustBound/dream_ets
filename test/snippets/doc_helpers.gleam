@@ -2,107 +2,110 @@
 ////
 //// The examples in the doc comments of the helpers module.
 
-import dream_ets/config
-import dream_ets/helpers
-import dream_ets/operations
-import dream_ets/table
-import gleam/option
-import gleam/result
+import dream_ets/config.{create, key_string, new, value_string}
+import dream_ets/helpers.{
+  decrement, decrement_by, increment, increment_by, new_counter,
+  new_string_table,
+}
+import dream_ets/operations.{get, set}
+import dream_ets/table.{type EtsError, get_table_name}
+import gleam/option.{type Option}
+import gleam/result.{try}
 
-pub fn quick_start() -> Result(#(Int, String), table.EtsError) {
+pub fn quick_start() -> Result(#(Int, String), EtsError) {
   // Create a counter table
-  use counter <- result.try(helpers.new_counter("doc_helpers_page_views"))
-  use count <- result.try(helpers.increment(counter, "homepage"))
+  use counter <- try(new_counter("doc_helpers_page_views"))
+  use count <- try(increment(counter, "homepage"))
 
   // Create a string-to-string cache
-  use cache <- result.try(helpers.new_string_table("doc_helpers_user_cache"))
+  use cache <- try(new_string_table("doc_helpers_user_cache"))
 
-  Ok(#(count, table.get_table_name(cache)))
+  Ok(#(count, get_table_name(cache)))
 }
 
-pub fn count_page_views() -> Result(List(Int), table.EtsError) {
+pub fn count_page_views() -> Result(List(Int), EtsError) {
   // Create counter
-  use counter <- result.try(helpers.new_counter("doc_helpers_counter"))
+  use counter <- try(new_counter("doc_helpers_counter"))
 
   // Increment counters
-  use first <- result.try(helpers.increment(counter, "homepage"))
-  use second <- result.try(helpers.increment(counter, "homepage"))
-  use about <- result.try(helpers.increment(counter, "about"))
+  use first <- try(increment(counter, "homepage"))
+  use second <- try(increment(counter, "homepage"))
+  use about <- try(increment(counter, "about"))
   Ok([first, second, about])
 }
 
-pub fn counter_with_builder() -> Result(String, table.EtsError) {
-  use counter <- result.try(
-    config.new("doc_helpers_counter_builder")
+pub fn counter_with_builder() -> Result(String, EtsError) {
+  use counter <- try(
+    new("doc_helpers_counter_builder")
     |> config.counter()
-    |> config.create(),
+    |> create(),
   )
-  Ok(table.get_table_name(counter))
+  Ok(get_table_name(counter))
 }
 
-pub fn cache_user() -> Result(option.Option(String), table.EtsError) {
+pub fn cache_user() -> Result(Option(String), EtsError) {
   // Create cache
-  use cache <- result.try(helpers.new_string_table("doc_helpers_cache"))
+  use cache <- try(new_string_table("doc_helpers_cache"))
 
   // Use it
-  use _ <- result.try(operations.set(cache, "user:123", "Alice"))
-  operations.get(cache, "user:123")
+  use _ <- try(set(cache, "user:123", "Alice"))
+  get(cache, "user:123")
 }
 
-pub fn string_table_with_builder() -> Result(String, table.EtsError) {
-  use cache <- result.try(
-    config.new("doc_helpers_cache_builder")
-    |> config.key_string()
-    |> config.value_string()
-    |> config.create(),
+pub fn string_table_with_builder() -> Result(String, EtsError) {
+  use cache <- try(
+    new("doc_helpers_cache_builder")
+    |> key_string()
+    |> value_string()
+    |> create(),
   )
-  Ok(table.get_table_name(cache))
+  Ok(get_table_name(cache))
 }
 
-pub fn count_requests() -> Result(List(Int), table.EtsError) {
-  use counter <- result.try(helpers.new_counter("doc_helpers_metrics"))
+pub fn count_requests() -> Result(List(Int), EtsError) {
+  use counter <- try(new_counter("doc_helpers_metrics"))
 
   // The first increment creates the key with value 1
-  use first <- result.try(helpers.increment(counter, "requests"))
+  use first <- try(increment(counter, "requests"))
 
   // Later increments add 1
-  use second <- result.try(helpers.increment(counter, "requests"))
-  use third <- result.try(helpers.increment(counter, "requests"))
+  use second <- try(increment(counter, "requests"))
+  use third <- try(increment(counter, "requests"))
   Ok([first, second, third])
 }
 
-pub fn add_points() -> Result(List(Int), table.EtsError) {
-  use counter <- result.try(helpers.new_counter("doc_helpers_scores"))
+pub fn add_points() -> Result(List(Int), EtsError) {
+  use counter <- try(new_counter("doc_helpers_scores"))
 
   // Add 10 points
-  use first <- result.try(helpers.increment_by(counter, "player1", 10))
-  use second <- result.try(helpers.increment_by(counter, "player1", 10))
+  use first <- try(increment_by(counter, "player1", 10))
+  use second <- try(increment_by(counter, "player1", 10))
 
   // A negative amount subtracts
-  use third <- result.try(helpers.increment_by(counter, "player1", -5))
+  use third <- try(increment_by(counter, "player1", -5))
   Ok([first, second, third])
 }
 
-pub fn use_widgets() -> Result(List(Int), table.EtsError) {
-  use counter <- result.try(helpers.new_counter("doc_helpers_inventory"))
+pub fn use_widgets() -> Result(List(Int), EtsError) {
+  use counter <- try(new_counter("doc_helpers_inventory"))
 
   // Set the initial value
-  use _ <- result.try(operations.set(counter, "widgets", 100))
+  use _ <- try(set(counter, "widgets", 100))
 
   // Decrement as items are used
-  use first <- result.try(helpers.decrement(counter, "widgets"))
-  use second <- result.try(helpers.decrement(counter, "widgets"))
+  use first <- try(decrement(counter, "widgets"))
+  use second <- try(decrement(counter, "widgets"))
   Ok([first, second])
 }
 
-pub fn deduct_api_calls() -> Result(List(Int), table.EtsError) {
-  use counter <- result.try(helpers.new_counter("doc_helpers_quota"))
+pub fn deduct_api_calls() -> Result(List(Int), EtsError) {
+  use counter <- try(new_counter("doc_helpers_quota"))
 
   // Set the initial quota
-  use _ <- result.try(operations.set(counter, "api_calls", 1000))
+  use _ <- try(set(counter, "api_calls", 1000))
 
   // Deduct a batch of API calls
-  use first <- result.try(helpers.decrement_by(counter, "api_calls", 100))
-  use second <- result.try(helpers.decrement_by(counter, "api_calls", 50))
+  use first <- try(decrement_by(counter, "api_calls", 100))
+  use second <- try(decrement_by(counter, "api_calls", 50))
   Ok([first, second])
 }

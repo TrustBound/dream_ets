@@ -5,18 +5,18 @@
 ////
 //// ## Quick Start
 ////
-//// ### Set, get and delete <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L16-L25"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+//// ### Set, get and delete <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L20-L29"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ////
 //// ```gleam
-//// pub fn crud() -> Result(option.Option(String), table.EtsError) {
+//// pub fn crud() -> Result(Option(String), EtsError) {
 ////   // Create table
-////   use cache <- result.try(helpers.new_string_table("doc_operations_crud"))
+////   use cache <- try(new_string_table("doc_operations_crud"))
 ////
 ////   // Basic CRUD
-////   use _ <- result.try(operations.set(cache, "user:123", "Alice"))
-////   use _ <- result.try(operations.get(cache, "user:123"))
-////   use _ <- result.try(operations.delete(cache, "user:123"))
-////   operations.get(cache, "user:123")
+////   use _ <- try(set(cache, "user:123", "Alice"))
+////   use _ <- try(get(cache, "user:123"))
+////   use _ <- try(delete(cache, "user:123"))
+////   get(cache, "user:123")
 //// }
 //// ```
 ////
@@ -123,15 +123,13 @@ import gleam/result.{map_error, try, unwrap}
 ///
 /// ## Example
 ///
-/// ### Set and replace a value <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L27-L33"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Set and replace a value <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L31-L35"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn set_twice(
-///   users: table.Table(String, String),
-/// ) -> Result(Nil, table.EtsError) {
-///   use _ <- result.try(operations.set(users, "user:123", "Alice"))
+/// pub fn set_twice(users: Table(String, String)) -> Result(Nil, EtsError) {
+///   use _ <- try(set(users, "user:123", "Alice"))
 ///   // In a set table, this replaces the existing value
-///   operations.set(users, "user:123", "Bob")
+///   set(users, "user:123", "Bob")
 /// }
 /// ```
 pub fn set(
@@ -173,17 +171,14 @@ pub fn set(
 ///
 /// ## Example
 ///
-/// ### Handle each lookup result <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L35-L44"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Handle each lookup result <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L37-L43"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn describe_user(
-///   users: table.Table(String, String),
-///   key: String,
-/// ) -> String {
-///   case operations.get(users, key) {
-///     Ok(option.Some(name)) -> "Found: " <> name
-///     Ok(option.None) -> "User not found"
-///     Error(error) -> "Lookup failed: " <> string.inspect(error)
+/// pub fn describe_user(users: Table(String, String), key: String) -> String {
+///   case get(users, key) {
+///     Ok(Some(name)) -> "Found: " <> name
+///     Ok(None) -> "User not found"
+///     Error(error) -> "Lookup failed: " <> inspect(error)
 ///   }
 /// }
 /// ```
@@ -229,16 +224,16 @@ pub fn get(
 ///
 /// ## Example
 ///
-/// ### Read every value of a bag key <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L256-L263"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read every value of a bag key <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L243-L250"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn tags_of_post(
-///   tags: table.Table(String, String),
-/// ) -> Result(List(String), table.EtsError) {
+///   tags: Table(String, String),
+/// ) -> Result(List(String), EtsError) {
 ///   // `tags` is a bag table, so one key can have several values
-///   use _ <- result.try(operations.set(tags, "post-1", "gleam"))
-///   use _ <- result.try(operations.set(tags, "post-1", "erlang"))
-///   operations.get_all(tags, "post-1")
+///   use _ <- try(set(tags, "post-1", "gleam"))
+///   use _ <- try(set(tags, "post-1", "erlang"))
+///   get_all(tags, "post-1")
 /// }
 /// ```
 ///
@@ -282,13 +277,11 @@ pub fn get_all(
 ///
 /// ## Example
 ///
-/// ### Delete a key <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L46-L50"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Delete a key <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L45-L47"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn remove_user(
-///   users: table.Table(String, String),
-/// ) -> Result(Nil, table.EtsError) {
-///   operations.delete(users, "user:123")
+/// pub fn remove_user(users: Table(String, String)) -> Result(Nil, EtsError) {
+///   delete(users, "user:123")
 /// }
 /// ```
 pub fn delete(table: table.Table(k, v), key: k) -> Result(Nil, table.EtsError) {
@@ -322,18 +315,15 @@ pub fn delete(table: table.Table(k, v), key: k) -> Result(Nil, table.EtsError) {
 ///
 /// ## Example
 ///
-/// ### Check whether a user exists <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_member.gleam#L11-L21"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Check whether a user exists <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_member.gleam#L11-L18"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn describe_user(
-///   users: table.Table(String, String),
-///   user_id: String,
-/// ) -> String {
-///   case operations.member(users, user_id) {
+/// pub fn describe_user(users: Table(String, String), user_id: String) -> String {
+///   case member(users, user_id) {
 ///     Ok(True) -> user_id <> " exists"
 ///     Ok(False) -> user_id <> " does not exist"
-///     Error(table.TableNotFound) -> "The table was deleted"
-///     Error(other) -> "Check failed: " <> string.inspect(other)
+///     Error(TableNotFound) -> "The table was deleted"
+///     Error(other) -> "Check failed: " <> inspect(other)
 ///   }
 /// }
 /// ```
@@ -378,13 +368,11 @@ pub fn member(
 ///
 /// ## Example
 ///
-/// ### Delete a table <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L52-L56"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Delete a table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L49-L51"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn drop_table(
-///   users: table.Table(String, String),
-/// ) -> Result(Nil, table.EtsError) {
-///   operations.delete_table(users)
+/// pub fn drop_table(users: Table(String, String)) -> Result(Nil, EtsError) {
+///   delete_table(users)
 /// }
 /// ```
 pub fn delete_table(table: table.Table(k, v)) -> Result(Nil, table.EtsError) {
@@ -418,13 +406,13 @@ pub fn delete_table(table: table.Table(k, v)) -> Result(Nil, table.EtsError) {
 ///
 /// ## Example
 ///
-/// ### Show the table size <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L58-L63"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Show the table size <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L53-L58"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn describe_size(users: table.Table(String, String)) -> String {
-///   case operations.size(users) {
-///     Ok(count) -> "Table has " <> int.to_string(count) <> " entries"
-///     Error(error) -> "Size failed: " <> string.inspect(error)
+/// pub fn describe_size(users: Table(String, String)) -> String {
+///   case size(users) {
+///     Ok(count) -> "Table has " <> to_string(count) <> " entries"
+///     Error(error) -> "Size failed: " <> inspect(error)
 ///   }
 /// }
 /// ```
@@ -461,13 +449,13 @@ pub fn size(table: table.Table(k, v)) -> Result(Int, table.EtsError) {
 ///
 /// ## Example
 ///
-/// ### List the keys <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L65-L70"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### List the keys <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L60-L65"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn list_keys(users: table.Table(String, String)) -> List(String) {
-///   case operations.keys(users) {
-///     Ok(all_keys) -> list.map(all_keys, fn(key) { "Key: " <> key })
-///     Error(error) -> ["Keys failed: " <> string.inspect(error)]
+/// pub fn list_keys(users: Table(String, String)) -> List(String) {
+///   case keys(users) {
+///     Ok(all_keys) -> map(all_keys, fn(key) { "Key: " <> key })
+///     Error(error) -> ["Keys failed: " <> inspect(error)]
 ///   }
 /// }
 /// ```
@@ -499,13 +487,13 @@ pub fn keys(table: table.Table(k, v)) -> Result(List(k), table.EtsError) {
 ///
 /// ## Example
 ///
-/// ### Use every value <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L72-L78"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Use every value <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L67-L73"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn count_characters(users: table.Table(String, String)) -> Int {
-///   case operations.values(users) {
+/// pub fn count_characters(users: Table(String, String)) -> Int {
+///   case values(users) {
 ///     Ok(all_values) ->
-///       list.fold(all_values, 0, fn(total, value) { total + string.length(value) })
+///       fold(all_values, 0, fn(total, value) { total + length(value) })
 ///     Error(_) -> 0
 ///   }
 /// }
@@ -537,13 +525,13 @@ pub fn values(table: table.Table(k, v)) -> Result(List(v), table.EtsError) {
 ///
 /// ## Example
 ///
-/// ### List the pairs <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L80-L85"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### List the pairs <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L75-L80"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn list_pairs(users: table.Table(String, String)) -> List(String) {
-///   case operations.to_list(users) {
-///     Ok(pairs) -> list.map(pairs, fn(pair) { pair.0 <> " => " <> pair.1 })
-///     Error(error) -> ["List failed: " <> string.inspect(error)]
+/// pub fn list_pairs(users: Table(String, String)) -> List(String) {
+///   case to_list(users) {
+///     Ok(pairs) -> map(pairs, fn(pair) { pair.0 <> " => " <> pair.1 })
+///     Error(error) -> ["List failed: " <> inspect(error)]
 ///   }
 /// }
 /// ```
@@ -578,77 +566,77 @@ pub fn to_list(
 ///
 /// ## Example
 ///
-/// ### Create a user once <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L87-L93"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a user once <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L82-L88"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn create_user(users: table.Table(String, String)) -> String {
-///   case operations.insert_new(users, "user:123", "Alice") {
+/// pub fn create_user(users: Table(String, String)) -> String {
+///   case insert_new(users, "user:123", "Alice") {
 ///     Ok(True) -> "User created"
 ///     Ok(False) -> "User already exists"
-///     Error(error) -> "Insert failed: " <> string.inspect(error)
+///     Error(error) -> "Insert failed: " <> inspect(error)
 ///   }
 /// }
 /// ```
 ///
 /// ## Use Cases
 ///
-/// ### Preventing Duplicate Registrations <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L95-L105"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Preventing Duplicate Registrations <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L90-L100"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn register_user(
-///   users: table.Table(String, String),
+///   users: Table(String, String),
 ///   user_id: String,
 ///   name: String,
 /// ) -> Result(String, String) {
-///   case operations.insert_new(users, user_id, name) {
+///   case insert_new(users, user_id, name) {
 ///     Ok(True) -> Ok("User registered")
 ///     Ok(False) -> Error("User ID already taken")
-///     Error(error) -> Error("Database error: " <> string.inspect(error))
+///     Error(error) -> Error("Database error: " <> inspect(error))
 ///   }
 /// }
 /// ```
 ///
-/// ### Distributed Locks <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L107-L117"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Distributed Locks <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L102-L112"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn acquire_lock(
-///   locks: table.Table(String, String),
+///   locks: Table(String, String),
 ///   resource_id: String,
 ///   owner_id: String,
 /// ) -> Result(String, String) {
-///   case operations.insert_new(locks, resource_id, owner_id) {
+///   case insert_new(locks, resource_id, owner_id) {
 ///     Ok(True) -> Ok("Lock acquired")
 ///     Ok(False) -> Error("Resource locked by another process")
-///     Error(error) -> Error("Lock system error: " <> string.inspect(error))
+///     Error(error) -> Error("Lock system error: " <> inspect(error))
 ///   }
 /// }
 /// ```
 ///
 /// ## Why Not Use `member()` + `set()`?
 ///
-/// ### Member and set, compared with insert_new <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_insert_new_race.gleam#L10-L30"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Member and set, compared with insert_new <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_insert_new_race.gleam#L10-L30"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// // Race condition: another process can insert the key between the two calls
 /// pub fn insert_if_missing_with_member(
-///   users: table.Table(String, String),
+///   users: Table(String, String),
 ///   key: String,
 ///   value: String,
-/// ) -> Result(Bool, table.EtsError) {
-///   use exists <- result.try(operations.member(users, key))
+/// ) -> Result(Bool, EtsError) {
+///   use exists <- try(member(users, key))
 ///   case exists {
 ///     True -> Ok(False)
-///     False -> operations.set(users, key, value) |> result.replace(True)
+///     False -> set(users, key, value) |> replace(True)
 ///   }
 /// }
 ///
 /// // Atomic: safe for concurrent access
 /// pub fn insert_if_missing(
-///   users: table.Table(String, String),
+///   users: Table(String, String),
 ///   key: String,
 ///   value: String,
-/// ) -> Result(Bool, table.EtsError) {
-///   operations.insert_new(users, key, value)
+/// ) -> Result(Bool, EtsError) {
+///   insert_new(users, key, value)
 /// }
 /// ```
 ///
@@ -691,90 +679,90 @@ pub fn insert_new(
 ///
 /// ## Example
 ///
-/// ### Take a job <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L119-L126"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Take a job <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L114-L121"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn take_job(jobs: table.Table(String, String)) -> String {
-///   case operations.take(jobs, "job:123") {
+/// pub fn take_job(jobs: Table(String, String)) -> String {
+///   case take(jobs, "job:123") {
 ///     // The job is now removed from the queue
-///     Ok(option.Some(job)) -> "Processing " <> job
-///     Ok(option.None) -> "Job not found"
-///     Error(error) -> "Take failed: " <> string.inspect(error)
+///     Ok(Some(job)) -> "Processing " <> job
+///     Ok(None) -> "Job not found"
+///     Error(error) -> "Take failed: " <> inspect(error)
 ///   }
 /// }
 /// ```
 ///
 /// ## Use Cases
 ///
-/// ### Work Queue <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L128-L139"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Work Queue <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L123-L134"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn claim_next_job(
-///   queue: table.Table(String, String),
+///   queue: Table(String, String),
 ///   worker_id: String,
 /// ) -> String {
-///   case operations.take(queue, "next_job") {
+///   case take(queue, "next_job") {
 ///     // This worker claimed the job atomically
-///     Ok(option.Some(job)) -> worker_id <> " claimed " <> job
+///     Ok(Some(job)) -> worker_id <> " claimed " <> job
 ///     // No jobs available
-///     Ok(option.None) -> worker_id <> " found no job"
-///     Error(error) -> "Queue error: " <> string.inspect(error)
+///     Ok(None) -> worker_id <> " found no job"
+///     Error(error) -> "Queue error: " <> inspect(error)
 ///   }
 /// }
 /// ```
 ///
-/// ### Cache Eviction <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L141-L150"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Cache Eviction <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L136-L145"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn evict_entry(
-///   cache: table.Table(String, String),
+///   cache: Table(String, String),
 ///   key: String,
 /// ) -> Result(String, String) {
-///   case operations.take(cache, key) {
-///     Ok(option.Some(old_value)) -> Ok(old_value)
-///     Ok(option.None) -> Error("Key not in cache")
-///     Error(error) -> Error("Cache error: " <> string.inspect(error))
+///   case take(cache, key) {
+///     Ok(Some(old_value)) -> Ok(old_value)
+///     Ok(None) -> Error("Key not in cache")
+///     Error(error) -> Error("Cache error: " <> inspect(error))
 ///   }
 /// }
 /// ```
 ///
-/// ### Token Consumption <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L152-L162"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Token Consumption <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L147-L157"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn use_token(
-///   tokens: table.Table(String, String),
+///   tokens: Table(String, String),
 ///   token_id: String,
 /// ) -> Result(String, String) {
-///   case operations.take(tokens, token_id) {
+///   case take(tokens, token_id) {
 ///     // A token can be used only once
-///     Ok(option.Some(token_data)) -> Ok(token_data)
-///     Ok(option.None) -> Error("Invalid or already used token")
-///     Error(error) -> Error("Token system error: " <> string.inspect(error))
+///     Ok(Some(token_data)) -> Ok(token_data)
+///     Ok(None) -> Error("Invalid or already used token")
+///     Error(error) -> Error("Token system error: " <> inspect(error))
 ///   }
 /// }
 /// ```
 ///
 /// ## Why Not Use `get()` + `delete()`?
 ///
-/// ### get and delete, compared with take <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L164-L180"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### get and delete, compared with take <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L159-L175"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// // Race condition: another process can change the value between get and delete
 /// pub fn get_then_delete(
-///   cache: table.Table(String, String),
+///   cache: Table(String, String),
 ///   key: String,
-/// ) -> Result(option.Option(String), table.EtsError) {
-///   use value <- result.try(operations.get(cache, key))
-///   use _ <- result.try(operations.delete(cache, key))
+/// ) -> Result(Option(String), EtsError) {
+///   use value <- try(get(cache, key))
+///   use _ <- try(delete(cache, key))
 ///   Ok(value)
 /// }
 ///
 /// // Atomic: get and delete in one operation
 /// pub fn take_value(
-///   cache: table.Table(String, String),
+///   cache: Table(String, String),
 ///   key: String,
-/// ) -> Result(option.Option(String), table.EtsError) {
-///   operations.take(cache, key)
+/// ) -> Result(Option(String), EtsError) {
+///   take(cache, key)
 /// }
 /// ```
 ///
@@ -824,14 +812,14 @@ pub fn take(
 ///
 /// ## Example
 ///
-/// ### Remove every value of a bag key <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L265-L270"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Remove every value of a bag key <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L252-L257"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn remove_tags(
-///   tags: table.Table(String, String),
-/// ) -> Result(List(String), table.EtsError) {
+///   tags: Table(String, String),
+/// ) -> Result(List(String), EtsError) {
 ///   // Read and remove every value of the key in one operation
-///   operations.take_all(tags, "post-1")
+///   take_all(tags, "post-1")
 /// }
 /// ```
 ///
@@ -880,21 +868,16 @@ pub fn take_all(
 ///
 /// ## Example
 ///
-/// ### Replace a value in place <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L182-L194"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Replace a value in place <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L177-L184"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn replace_value(
-///   users: table.Table(String, String),
-/// ) -> Result(option.Option(String), table.EtsError) {
-///   use _ <- result.try(operations.set(users, "user:123", "Alice"))
+///   users: Table(String, String),
+/// ) -> Result(Option(String), EtsError) {
+///   use _ <- try(set(users, "user:123", "Alice"))
 ///   // Position 2 is the value in the {key, value} object
-///   use _ <- result.try(operations.update_element(
-///     users,
-///     "user:123",
-///     2,
-///     dynamic.string("Bob"),
-///   ))
-///   operations.get(users, "user:123")
+///   use _ <- try(update_element(users, "user:123", 2, dynamic.string("Bob")))
+///   get(users, "user:123")
 /// }
 /// ```
 ///
@@ -936,16 +919,14 @@ pub fn update_element(
 ///
 /// ## Example
 ///
-/// ### Clear a cache <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L196-L203"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Clear a cache <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L186-L191"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn clear_cache(
-///   cache: table.Table(String, String),
-/// ) -> Result(Int, table.EtsError) {
-///   use _ <- result.try(operations.set(cache, "a", "1"))
-///   use _ <- result.try(operations.delete_all_objects(cache))
+/// pub fn clear_cache(cache: Table(String, String)) -> Result(Int, EtsError) {
+///   use _ <- try(set(cache, "a", "1"))
+///   use _ <- try(delete_all_objects(cache))
 ///   // The table still exists, and it is empty
-///   operations.size(cache)
+///   size(cache)
 /// }
 /// ```
 ///
@@ -985,19 +966,19 @@ pub fn delete_all_objects(
 ///
 /// ## Example
 ///
-/// ### Bind the key and the value of each object <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L205-L215"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Bind the key and the value of each object <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L193-L203"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn match_pairs(
-///   users: table.Table(String, String),
-/// ) -> Result(List(dynamic.Dynamic), table.EtsError) {
+///   users: Table(String, String),
+/// ) -> Result(List(Dynamic), EtsError) {
 ///   // The pattern {'$1', '$2'} binds the key and the value of each object
 ///   let pattern =
-///     dynamic.array([
-///       atom.to_dynamic(atom.create("$1")),
-///       atom.to_dynamic(atom.create("$2")),
+///     array([
+///       to_dynamic(create("$1")),
+///       to_dynamic(create("$2")),
 ///     ])
-///   operations.match(users, pattern)
+///   match(users, pattern)
 /// }
 /// ```
 ///
@@ -1037,16 +1018,15 @@ pub fn match(
 ///
 /// ## Example
 ///
-/// ### Find the objects with one value <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L217-L224"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Find the objects with one value <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L205-L211"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn match_alice(
-///   users: table.Table(String, String),
-/// ) -> Result(List(dynamic.Dynamic), table.EtsError) {
+///   users: Table(String, String),
+/// ) -> Result(List(Dynamic), EtsError) {
 ///   // The pattern {'_', <<"Alice">>} matches every object with the value Alice
-///   let pattern =
-///     dynamic.array([atom.to_dynamic(atom.create("_")), dynamic.string("Alice")])
-///   operations.match_object(users, pattern)
+///   let pattern = array([to_dynamic(create("_")), dynamic.string("Alice")])
+///   match_object(users, pattern)
 /// }
 /// ```
 ///
@@ -1086,25 +1066,25 @@ pub fn match_object(
 ///
 /// ## Example
 ///
-/// ### Select every value <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L226-L242"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Select every value <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L213-L229"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn select_values(
-///   users: table.Table(String, String),
-/// ) -> Result(List(dynamic.Dynamic), table.EtsError) {
+///   users: Table(String, String),
+/// ) -> Result(List(Dynamic), EtsError) {
 ///   // [{{'$1', '$2'}, [], ['$2']}] returns the value of each object
 ///   let match_spec =
 ///     dynamic.list([
-///       dynamic.array([
-///         dynamic.array([
-///           atom.to_dynamic(atom.create("$1")),
-///           atom.to_dynamic(atom.create("$2")),
+///       array([
+///         array([
+///           to_dynamic(create("$1")),
+///           to_dynamic(create("$2")),
 ///         ]),
 ///         dynamic.list([]),
-///         dynamic.list([atom.to_dynamic(atom.create("$2"))]),
+///         dynamic.list([to_dynamic(create("$2"))]),
 ///       ]),
 ///     ])
-///   operations.select(users, match_spec)
+///   select(users, match_spec)
 /// }
 /// ```
 ///
@@ -1144,19 +1124,19 @@ pub fn select(
 ///
 /// ## Example
 ///
-/// ### Save a table and load it again <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L244-L254"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Save a table and load it again <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L231-L241"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn save_and_load(
-///   users: table.Table(String, String),
+///   users: Table(String, String),
 ///   filename: String,
-/// ) -> Result(option.Option(String), table.EtsError) {
-///   use _ <- result.try(operations.set(users, "user:123", "Alice"))
-///   use _ <- result.try(operations.save_to_file(users, filename))
-///   use _ <- result.try(operations.delete_table(users))
-///   use _ <- result.try(operations.load_from_file(filename))
+/// ) -> Result(Option(String), EtsError) {
+///   use _ <- try(set(users, "user:123", "Alice"))
+///   use _ <- try(save_to_file(users, filename))
+///   use _ <- try(delete_table(users))
+///   use _ <- try(load_from_file(filename))
 ///   // The loaded table has the same name, so `users` finds it again
-///   operations.get(users, "user:123")
+///   get(users, "user:123")
 /// }
 /// ```
 ///
@@ -1194,19 +1174,19 @@ pub fn save_to_file(
 ///
 /// ## Example
 ///
-/// ### Save a table and load it again <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_operations.gleam#L244-L254"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Save a table and load it again <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L231-L241"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn save_and_load(
-///   users: table.Table(String, String),
+///   users: Table(String, String),
 ///   filename: String,
-/// ) -> Result(option.Option(String), table.EtsError) {
-///   use _ <- result.try(operations.set(users, "user:123", "Alice"))
-///   use _ <- result.try(operations.save_to_file(users, filename))
-///   use _ <- result.try(operations.delete_table(users))
-///   use _ <- result.try(operations.load_from_file(filename))
+/// ) -> Result(Option(String), EtsError) {
+///   use _ <- try(set(users, "user:123", "Alice"))
+///   use _ <- try(save_to_file(users, filename))
+///   use _ <- try(delete_table(users))
+///   use _ <- try(load_from_file(filename))
 ///   // The loaded table has the same name, so `users` finds it again
-///   operations.get(users, "user:123")
+///   get(users, "user:123")
 /// }
 /// ```
 ///

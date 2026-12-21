@@ -2,29 +2,28 @@
 //// (docs/guides/saving-to-disk.md). Each test runs a snippet and asserts
 //// the exact value that the guide shows.
 
-import dream_ets/config
-import dream_ets/helpers
-import dream_ets/operations
-import dream_ets/table
+import dream_ets/config.{access_protected, create, key_string, new, value_string}
+import dream_ets/helpers.{increment, new_counter, new_string_table}
+import dream_ets/operations.{get, save_to_file, set}
+import dream_ets/table.{DecodeError, OperationFailed, TableNotFound}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{describe, it}
 import fixtures/ets_info.{table_info}
-import fixtures/other_process
+import fixtures/other_process.{run}
 import gleam/option.{Some}
-import snippets/guide_saving_load
-import snippets/guide_saving_restart
-import snippets/guide_saving_save
+import snippets/guide_saving_load.{load_settings}
+import snippets/guide_saving_restart.{
+  save_to_missing_directory, survive_a_restart,
+}
+import snippets/guide_saving_save.{save_settings}
 
 pub fn tests() -> TestSuite {
   describe("saving guide", [
     it("step 1: save_settings writes the file", fn() {
       // Act
       let saved =
-        guide_saving_save.save_settings(
-          "guide_saving_step_1",
-          "build/guide_saving_step_1.ets",
-        )
+        save_settings("guide_saving_step_1", "build/guide_saving_step_1.ets")
 
       // Assert
       saved
@@ -37,16 +36,16 @@ pub fn tests() -> TestSuite {
       let name = "guide_saving_keeps_access"
       let path = "build/guide_saving_keeps_access.ets"
       let assert Ok(Ok(Nil)) =
-        other_process.run(fn() {
+        run(fn() {
           let assert Ok(settings) =
-            config.new(name)
-            |> config.access(config.access_protected())
-            |> config.key_string()
-            |> config.value_string()
-            |> config.create()
-          operations.save_to_file(settings, path)
+            new(name)
+            |> config.access(access_protected())
+            |> key_string()
+            |> value_string()
+            |> create()
+          save_to_file(settings, path)
         })
-      let assert Ok(settings) = guide_saving_load.load_settings(name, path)
+      let assert Ok(settings) = load_settings(name, path)
 
       // Act
       let access = table_info(settings, "protection")
@@ -62,17 +61,17 @@ pub fn tests() -> TestSuite {
       let name = "guide_saving_replace"
       let path = "build/guide_saving_replace.ets"
       let assert Ok(Ok(Nil)) =
-        other_process.run(fn() {
-          let assert Ok(settings) = helpers.new_string_table(name)
-          let assert Ok(Nil) = operations.set(settings, "theme", "dark")
-          let assert Ok(Nil) = operations.save_to_file(settings, path)
-          let assert Ok(Nil) = operations.set(settings, "theme", "light")
-          operations.save_to_file(settings, path)
+        run(fn() {
+          let assert Ok(settings) = new_string_table(name)
+          let assert Ok(Nil) = set(settings, "theme", "dark")
+          let assert Ok(Nil) = save_to_file(settings, path)
+          let assert Ok(Nil) = set(settings, "theme", "light")
+          save_to_file(settings, path)
         })
-      let assert Ok(settings) = guide_saving_load.load_settings(name, path)
+      let assert Ok(settings) = load_settings(name, path)
 
       // Act
-      let theme = operations.get(settings, "theme")
+      let theme = get(settings, "theme")
 
       // Assert
       theme
@@ -84,14 +83,11 @@ pub fn tests() -> TestSuite {
       // Arrange
       let path = "build/guide_saving_label.ets"
       let assert Ok(Ok(Nil)) =
-        other_process.run(fn() {
-          guide_saving_save.save_settings("guide_saving_label", path)
-        })
-      let assert Ok(settings) =
-        guide_saving_load.load_settings("another_label", path)
+        run(fn() { save_settings("guide_saving_label", path) })
+      let assert Ok(settings) = load_settings("another_label", path)
 
       // Act
-      let theme = operations.get(settings, "theme")
+      let theme = get(settings, "theme")
 
       // Assert
       theme
@@ -104,14 +100,11 @@ pub fn tests() -> TestSuite {
       let path = "build/guide_saving_step_2.ets"
       // The table of the other process goes away when that process stops
       let assert Ok(Ok(Nil)) =
-        other_process.run(fn() {
-          guide_saving_save.save_settings("guide_saving_step_2", path)
-        })
-      let assert Ok(settings) =
-        guide_saving_load.load_settings("guide_saving_step_2", path)
+        run(fn() { save_settings("guide_saving_step_2", path) })
+      let assert Ok(settings) = load_settings("guide_saving_step_2", path)
 
       // Act
-      let theme = operations.get(settings, "theme")
+      let theme = get(settings, "theme")
 
       // Assert
       theme
@@ -123,30 +116,27 @@ pub fn tests() -> TestSuite {
       // Arrange
       let name = "guide_saving_exists"
       let path = "build/guide_saving_exists.ets"
-      let assert Ok(Nil) = guide_saving_save.save_settings(name, path)
+      let assert Ok(Nil) = save_settings(name, path)
 
       // Act
-      let loaded = guide_saving_load.load_settings(name, path)
+      let loaded = load_settings(name, path)
 
       // Assert
       loaded
       |> should
-      |> be_equal(Error(table.OperationFailed("cannot_create_table")))
+      |> be_equal(Error(OperationFailed("cannot_create_table")))
       |> or_fail_with("Expected cannot_create_table")
     }),
     it("step 2: load_settings reports a missing file", fn() {
       // Act
       let loaded =
-        guide_saving_load.load_settings(
-          "guide_saving_missing",
-          "build/no_such_settings.ets",
-        )
+        load_settings("guide_saving_missing", "build/no_such_settings.ets")
 
       // Assert
       loaded
       |> should
       |> be_equal(
-        Error(table.OperationFailed(
+        Error(OperationFailed(
           "{read_error,{file_error,\"build/no_such_settings.ets\",enoent}}",
         )),
       )
@@ -154,8 +144,7 @@ pub fn tests() -> TestSuite {
     }),
     it("step 3: a value survives a restart", fn() {
       // Act
-      let theme =
-        guide_saving_restart.survive_a_restart("build/guide_saving_restart.ets")
+      let theme = survive_a_restart("build/guide_saving_restart.ets")
 
       // Assert
       theme
@@ -165,13 +154,13 @@ pub fn tests() -> TestSuite {
     }),
     it("failures: save_to_file reports a missing directory", fn() {
       // Act
-      let saved = guide_saving_restart.save_to_missing_directory()
+      let saved = save_to_missing_directory()
 
       // Assert
       saved
       |> should
       |> be_equal(
-        Error(table.OperationFailed(
+        Error(OperationFailed(
           "{file_error,\"/no/such/directory/settings.ets\",enoent}",
         )),
       )
@@ -183,18 +172,16 @@ pub fn tests() -> TestSuite {
         // Arrange
         let name = "guide_saving_loader_owner"
         let path = "build/guide_saving_loader_owner.ets"
-        let assert Ok(Ok(Nil)) =
-          other_process.run(fn() { guide_saving_save.save_settings(name, path) })
-        let assert Ok(Ok(settings)) =
-          other_process.run(fn() { guide_saving_load.load_settings(name, path) })
+        let assert Ok(Ok(Nil)) = run(fn() { save_settings(name, path) })
+        let assert Ok(Ok(settings)) = run(fn() { load_settings(name, path) })
 
         // Act
-        let theme = operations.get(settings, "theme")
+        let theme = get(settings, "theme")
 
         // Assert
         theme
         |> should
-        |> be_equal(Error(table.TableNotFound))
+        |> be_equal(Error(TableNotFound))
         |> or_fail_with("Expected TableNotFound")
       },
     ),
@@ -203,16 +190,15 @@ pub fn tests() -> TestSuite {
       let name = "guide_saving_wrong_types"
       let path = "build/guide_saving_wrong_types.ets"
       let assert Ok(Ok(Nil)) =
-        other_process.run(fn() {
-          let assert Ok(counts) = helpers.new_counter(name)
-          let assert Ok(_) = helpers.increment(counts, "theme")
-          operations.save_to_file(counts, path)
+        run(fn() {
+          let assert Ok(counts) = new_counter(name)
+          let assert Ok(_) = increment(counts, "theme")
+          save_to_file(counts, path)
         })
-      let assert Ok(settings) = guide_saving_load.load_settings(name, path)
+      let assert Ok(settings) = load_settings(name, path)
 
       // Act
-      let assert Error(table.DecodeError(error)) =
-        operations.get(settings, "theme")
+      let assert Error(DecodeError(error)) = get(settings, "theme")
 
       // Assert
       #(error.expected, error.found)

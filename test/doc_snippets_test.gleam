@@ -1,94 +1,114 @@
 //// Tests for the snippets that the doc comments in `src/` show.
 //// Each test checks the exact result of one snippet function.
 
-import dream_ets/helpers
-import dream_ets/operations
-import dream_ets/table
+import dream_ets/helpers.{new_string_table}
+import dream_ets/operations.{delete_table, get, save_to_file, set}
+import dream_ets/table.{get_table_name}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{describe, group, it}
-import fixtures/bag_table
+import fixtures/bag_table.{bag_string_table}
 import fixtures/ets_info.{table_info}
-import gleam/dynamic
-import gleam/option
+import gleam/dynamic.{array, list, string}
+import gleam/option.{None, Some}
 import gleam/result
-import snippets/doc_config
-import snippets/doc_encoders
-import snippets/doc_helpers
-import snippets/doc_operations
-import snippets/doc_table
+import snippets/doc_config.{
+  builtin_key_encoder, builtin_value_encoder, compressed_documents,
+  counter_table, custom_key_encoder, custom_value_encoder, event_log,
+  leaderboard, new_users, private_scratch, protected_settings, public_sessions,
+  read_heavy_cache, set_table, tag_bag, write_heavy_metrics,
+}
+import snippets/doc_encoders.{
+  Point, bool_table, create_with_encoders, float_table, int_table, store_point,
+  store_user, string_table,
+}
+import snippets/doc_helpers.{
+  add_points, cache_user, count_page_views, count_requests, counter_with_builder,
+  deduct_api_calls, string_table_with_builder, use_widgets,
+}
+import snippets/doc_operations.{
+  acquire_lock, claim_next_job, clear_cache, count_characters, create_user, crud,
+  describe_size, describe_user, drop_table, evict_entry, get_then_delete,
+  list_keys, list_pairs, match_alice, match_pairs, register_user, remove_tags,
+  remove_user, replace_value, save_and_load, select_values, set_twice,
+  tags_of_post, take_job, take_value, use_token,
+}
+import snippets/doc_table.{
+  cache_name, read_key, read_value, same_table_after_load, stored_key,
+  stored_value, typed_operations, typed_view,
+}
 
 pub fn tests() -> TestSuite {
   describe("doc snippets", [
     group("encoders", [
       it("create_with_encoders stores in both tables", fn() {
         // Act
-        let result = doc_encoders.create_with_encoders()
+        let result = create_with_encoders()
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(#(option.Some("hello"), option.Some(10))))
+        |> be_equal(Ok(#(Some("hello"), Some(10))))
         |> or_fail_with("Should read both values")
       }),
       it("store_user returns the stored user", fn() {
         // Act
-        let result = doc_encoders.store_user()
+        let result = store_user()
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some(doc_encoders.User("Ada", 36))))
+        |> be_equal(Ok(Some(doc_encoders.User("Ada", 36))))
         |> or_fail_with("Should read the user")
       }),
       it("store_point returns the stored point", fn() {
         // Act
-        let result = doc_encoders.store_point()
+        let result = store_point()
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some(doc_encoders.Point(0, 0))))
+        |> be_equal(Ok(Some(Point(0, 0))))
         |> or_fail_with("Should read the point")
       }),
       it("string_table returns the stored String", fn() {
         // Act
-        let result = doc_encoders.string_table()
+        let result = string_table()
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some("Alice")))
+        |> be_equal(Ok(Some("Alice")))
         |> or_fail_with("Should read the String")
       }),
       it("int_table returns the stored Int", fn() {
         // Act
-        let result = doc_encoders.int_table()
+        let result = int_table()
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some(42)))
+        |> be_equal(Ok(Some(42)))
         |> or_fail_with("Should read the Int")
       }),
       it("bool_table returns the stored Bool", fn() {
         // Act
-        let result = doc_encoders.bool_table()
+        let result = bool_table()
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some(True)))
+        |> be_equal(Ok(Some(True)))
         |> or_fail_with("Should read the Bool")
       }),
       it("float_table returns the stored Float", fn() {
         // Act
-        let result = doc_encoders.float_table()
+        let result = float_table()
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some(9.99)))
+        |> be_equal(Ok(Some(9.99)))
         |> or_fail_with("Should read the Float")
       }),
     ]),
@@ -96,10 +116,10 @@ pub fn tests() -> TestSuite {
       it("same_table_after_load returns True", fn() {
         // Arrange
         let result = {
-          use cache <- result.try(helpers.new_string_table("doc_table_same_ref"))
+          use cache <- result.try(new_string_table("doc_table_same_ref"))
 
           // Act
-          doc_table.same_table_after_load(cache, "build/doc_table_same_ref.ets")
+          same_table_after_load(cache, "build/doc_table_same_ref.ets")
         }
 
         // Assert
@@ -110,7 +130,7 @@ pub fn tests() -> TestSuite {
       }),
       it("cache_name returns the table name", fn() {
         // Act
-        let result = doc_table.cache_name()
+        let result = cache_name()
 
         // Assert
         result
@@ -121,25 +141,25 @@ pub fn tests() -> TestSuite {
       it("stored_key encodes the key as a String", fn() {
         // Arrange
         let result = {
-          use cache <- result.map(helpers.new_string_table("doc_table_key_enc"))
+          use cache <- result.map(new_string_table("doc_table_key_enc"))
 
           // Act
-          doc_table.stored_key(cache)
+          stored_key(cache)
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(dynamic.string("user:123")))
+        |> be_equal(Ok(string("user:123")))
         |> or_fail_with("Should encode the key as a dynamic String")
       }),
       it("read_key decodes the key", fn() {
         // Arrange
         let result = {
-          use cache <- result.map(helpers.new_string_table("doc_table_key_dec"))
+          use cache <- result.map(new_string_table("doc_table_key_dec"))
 
           // Act
-          doc_table.read_key(cache)
+          read_key(cache)
         }
 
         // Assert
@@ -151,29 +171,25 @@ pub fn tests() -> TestSuite {
       it("stored_value encodes the value as a String", fn() {
         // Arrange
         let result = {
-          use cache <- result.map(helpers.new_string_table(
-            "doc_table_value_enc",
-          ))
+          use cache <- result.map(new_string_table("doc_table_value_enc"))
 
           // Act
-          doc_table.stored_value(cache)
+          stored_value(cache)
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(dynamic.string("Alice")))
+        |> be_equal(Ok(string("Alice")))
         |> or_fail_with("Should encode the value as a dynamic String")
       }),
       it("read_value decodes the value", fn() {
         // Arrange
         let result = {
-          use cache <- result.map(helpers.new_string_table(
-            "doc_table_value_dec",
-          ))
+          use cache <- result.map(new_string_table("doc_table_value_dec"))
 
           // Act
-          doc_table.read_value(cache)
+          read_value(cache)
         }
 
         // Assert
@@ -186,19 +202,19 @@ pub fn tests() -> TestSuite {
         // Arrange
         let filename = "build/doc_table_loaded.ets"
         let result = {
-          use users <- result.try(helpers.new_string_table("doc_table_loaded"))
-          use _ <- result.try(operations.set(users, "user:123", "Alice"))
-          use _ <- result.try(operations.save_to_file(users, filename))
-          use _ <- result.try(operations.delete_table(users))
+          use users <- result.try(new_string_table("doc_table_loaded"))
+          use _ <- result.try(set(users, "user:123", "Alice"))
+          use _ <- result.try(save_to_file(users, filename))
+          use _ <- result.try(delete_table(users))
 
           // Act
-          doc_table.typed_view(filename)
+          typed_view(filename)
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some("Alice")))
+        |> be_equal(Ok(Some("Alice")))
         |> or_fail_with("Should read Alice from the loaded table")
       }),
       it("create_tables returns both table names", fn() {
@@ -213,12 +229,12 @@ pub fn tests() -> TestSuite {
       }),
       it("typed_operations returns the stored value", fn() {
         // Act
-        let result = doc_table.typed_operations()
+        let result = typed_operations()
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some("Alice")))
+        |> be_equal(Ok(Some("Alice")))
         |> or_fail_with("Should read the value")
       }),
     ]),
@@ -235,7 +251,7 @@ pub fn tests() -> TestSuite {
       }),
       it("count_page_views counts each page", fn() {
         // Act
-        let result = doc_helpers.count_page_views()
+        let result = count_page_views()
 
         // Assert
         result
@@ -245,7 +261,7 @@ pub fn tests() -> TestSuite {
       }),
       it("counter_with_builder names the counter", fn() {
         // Act
-        let result = doc_helpers.counter_with_builder()
+        let result = counter_with_builder()
 
         // Assert
         result
@@ -255,17 +271,17 @@ pub fn tests() -> TestSuite {
       }),
       it("cache_user returns the cached user", fn() {
         // Act
-        let result = doc_helpers.cache_user()
+        let result = cache_user()
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some("Alice")))
+        |> be_equal(Ok(Some("Alice")))
         |> or_fail_with("Should read the user")
       }),
       it("string_table_with_builder names the cache", fn() {
         // Act
-        let result = doc_helpers.string_table_with_builder()
+        let result = string_table_with_builder()
 
         // Assert
         result
@@ -275,7 +291,7 @@ pub fn tests() -> TestSuite {
       }),
       it("count_requests counts to 3", fn() {
         // Act
-        let result = doc_helpers.count_requests()
+        let result = count_requests()
 
         // Assert
         result
@@ -285,7 +301,7 @@ pub fn tests() -> TestSuite {
       }),
       it("add_points adds and subtracts", fn() {
         // Act
-        let result = doc_helpers.add_points()
+        let result = add_points()
 
         // Assert
         result
@@ -295,7 +311,7 @@ pub fn tests() -> TestSuite {
       }),
       it("use_widgets decrements twice", fn() {
         // Act
-        let result = doc_helpers.use_widgets()
+        let result = use_widgets()
 
         // Assert
         result
@@ -305,7 +321,7 @@ pub fn tests() -> TestSuite {
       }),
       it("deduct_api_calls deducts two batches", fn() {
         // Act
-        let result = doc_helpers.deduct_api_calls()
+        let result = deduct_api_calls()
 
         // Assert
         result
@@ -317,7 +333,7 @@ pub fn tests() -> TestSuite {
     group("config", [
       it("tag_bag creates a bag table", fn() {
         // Act
-        let result = doc_config.tag_bag() |> result.map(table_info(_, "type"))
+        let result = tag_bag() |> result.map(table_info(_, "type"))
 
         // Assert
         result
@@ -327,7 +343,7 @@ pub fn tests() -> TestSuite {
       }),
       it("event_log creates a duplicate_bag table", fn() {
         // Act
-        let result = doc_config.event_log() |> result.map(table_info(_, "type"))
+        let result = event_log() |> result.map(table_info(_, "type"))
 
         // Assert
         result
@@ -338,7 +354,7 @@ pub fn tests() -> TestSuite {
       it("private_scratch creates a private table", fn() {
         // Act
         let result =
-          doc_config.private_scratch()
+          private_scratch()
           |> result.map(table_info(_, "protection"))
 
         // Assert
@@ -361,7 +377,7 @@ pub fn tests() -> TestSuite {
       }),
       it("set_table creates a set table", fn() {
         // Act
-        let result = doc_config.set_table() |> result.map(table_info(_, "type"))
+        let result = set_table() |> result.map(table_info(_, "type"))
 
         // Assert
         result
@@ -371,8 +387,7 @@ pub fn tests() -> TestSuite {
       }),
       it("leaderboard creates an ordered_set table", fn() {
         // Act
-        let result =
-          doc_config.leaderboard() |> result.map(table_info(_, "type"))
+        let result = leaderboard() |> result.map(table_info(_, "type"))
 
         // Assert
         result
@@ -383,7 +398,7 @@ pub fn tests() -> TestSuite {
       it("public_sessions creates a public table", fn() {
         // Act
         let result =
-          doc_config.public_sessions()
+          public_sessions()
           |> result.map(table_info(_, "protection"))
 
         // Assert
@@ -395,7 +410,7 @@ pub fn tests() -> TestSuite {
       it("protected_settings creates a protected table", fn() {
         // Act
         let result =
-          doc_config.protected_settings()
+          protected_settings()
           |> result.map(table_info(_, "protection"))
 
         // Assert
@@ -406,7 +421,7 @@ pub fn tests() -> TestSuite {
       }),
       it("new_users names the table", fn() {
         // Act
-        let result = doc_config.new_users() |> result.map(table.get_table_name)
+        let result = new_users() |> result.map(get_table_name)
 
         // Assert
         result
@@ -417,7 +432,7 @@ pub fn tests() -> TestSuite {
       it("read_heavy_cache turns read concurrency on", fn() {
         // Act
         let result =
-          doc_config.read_heavy_cache()
+          read_heavy_cache()
           |> result.map(table_info(_, "read_concurrency"))
 
         // Assert
@@ -429,7 +444,7 @@ pub fn tests() -> TestSuite {
       it("write_heavy_metrics turns write concurrency on", fn() {
         // Act
         let result =
-          doc_config.write_heavy_metrics()
+          write_heavy_metrics()
           |> result.map(table_info(_, "write_concurrency"))
 
         // Assert
@@ -441,7 +456,7 @@ pub fn tests() -> TestSuite {
       it("compressed_documents turns compression on", fn() {
         // Act
         let result =
-          doc_config.compressed_documents()
+          compressed_documents()
           |> result.map(table_info(_, "compressed"))
 
         // Assert
@@ -452,8 +467,7 @@ pub fn tests() -> TestSuite {
       }),
       it("builtin_key_encoder names the table", fn() {
         // Act
-        let result =
-          doc_config.builtin_key_encoder() |> result.map(table.get_table_name)
+        let result = builtin_key_encoder() |> result.map(get_table_name)
 
         // Assert
         result
@@ -463,18 +477,17 @@ pub fn tests() -> TestSuite {
       }),
       it("custom_key_encoder returns the value for the UserId key", fn() {
         // Act
-        let result = doc_config.custom_key_encoder()
+        let result = custom_key_encoder()
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some("Ada")))
+        |> be_equal(Ok(Some("Ada")))
         |> or_fail_with("Should read the value")
       }),
       it("builtin_value_encoder names the table", fn() {
         // Act
-        let result =
-          doc_config.builtin_value_encoder() |> result.map(table.get_table_name)
+        let result = builtin_value_encoder() |> result.map(get_table_name)
 
         // Assert
         result
@@ -484,17 +497,17 @@ pub fn tests() -> TestSuite {
       }),
       it("custom_value_encoder returns the stored user", fn() {
         // Act
-        let result = doc_config.custom_value_encoder()
+        let result = custom_value_encoder()
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some(doc_config.User("Ada", 36))))
+        |> be_equal(Ok(Some(doc_config.User("Ada", 36))))
         |> or_fail_with("Should read the user")
       }),
       it("counter_table counts one view", fn() {
         // Act
-        let result = doc_config.counter_table()
+        let result = counter_table()
 
         // Assert
         result
@@ -516,40 +529,38 @@ pub fn tests() -> TestSuite {
     group("operations", [
       it("crud leaves no value after the delete", fn() {
         // Act
-        let result = doc_operations.crud()
+        let result = crud()
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.None))
+        |> be_equal(Ok(None))
         |> or_fail_with("Should delete the value")
       }),
       it("set_twice stores the second value", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table("doc_ops_set_twice"))
+          use users <- result.try(new_string_table("doc_ops_set_twice"))
 
           // Act
-          use _ <- result.try(doc_operations.set_twice(users))
-          operations.get(users, "user:123")
+          use _ <- result.try(set_twice(users))
+          get(users, "user:123")
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some("Bob")))
+        |> be_equal(Ok(Some("Bob")))
         |> or_fail_with("Should store Bob")
       }),
       it("describe_user describes a found user", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table(
-            "doc_ops_describe_found",
-          ))
-          use _ <- result.try(operations.set(users, "user:123", "Alice"))
+          use users <- result.try(new_string_table("doc_ops_describe_found"))
+          use _ <- result.try(set(users, "user:123", "Alice"))
 
           // Act
-          Ok(doc_operations.describe_user(users, "user:123"))
+          Ok(describe_user(users, "user:123"))
         }
 
         // Assert
@@ -561,12 +572,10 @@ pub fn tests() -> TestSuite {
       it("describe_user describes a missing user", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table(
-            "doc_ops_describe_missing",
-          ))
+          use users <- result.try(new_string_table("doc_ops_describe_missing"))
 
           // Act
-          Ok(doc_operations.describe_user(users, "user:123"))
+          Ok(describe_user(users, "user:123"))
         }
 
         // Assert
@@ -578,13 +587,11 @@ pub fn tests() -> TestSuite {
       it("describe_user describes a deleted table", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table(
-            "doc_ops_describe_deleted",
-          ))
-          use _ <- result.try(operations.delete_table(users))
+          use users <- result.try(new_string_table("doc_ops_describe_deleted"))
+          use _ <- result.try(delete_table(users))
 
           // Act
-          Ok(doc_operations.describe_user(users, "user:123"))
+          Ok(describe_user(users, "user:123"))
         }
 
         // Assert
@@ -596,27 +603,27 @@ pub fn tests() -> TestSuite {
       it("remove_user deletes the user", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table("doc_ops_remove"))
-          use _ <- result.try(operations.set(users, "user:123", "Alice"))
+          use users <- result.try(new_string_table("doc_ops_remove"))
+          use _ <- result.try(set(users, "user:123", "Alice"))
 
           // Act
-          use _ <- result.try(doc_operations.remove_user(users))
-          operations.get(users, "user:123")
+          use _ <- result.try(remove_user(users))
+          get(users, "user:123")
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.None))
+        |> be_equal(Ok(None))
         |> or_fail_with("Should delete the user")
       }),
       it("drop_table deletes the table", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table("doc_ops_drop"))
+          use users <- result.try(new_string_table("doc_ops_drop"))
 
           // Act
-          doc_operations.drop_table(users)
+          drop_table(users)
         }
 
         // Assert
@@ -628,12 +635,12 @@ pub fn tests() -> TestSuite {
       it("describe_size counts the entries", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table("doc_ops_size"))
-          use _ <- result.try(operations.set(users, "a", "1"))
-          use _ <- result.try(operations.set(users, "b", "2"))
+          use users <- result.try(new_string_table("doc_ops_size"))
+          use _ <- result.try(set(users, "a", "1"))
+          use _ <- result.try(set(users, "b", "2"))
 
           // Act
-          Ok(doc_operations.describe_size(users))
+          Ok(describe_size(users))
         }
 
         // Assert
@@ -645,13 +652,11 @@ pub fn tests() -> TestSuite {
       it("describe_size describes a deleted table", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table(
-            "doc_ops_size_deleted",
-          ))
-          use _ <- result.try(operations.delete_table(users))
+          use users <- result.try(new_string_table("doc_ops_size_deleted"))
+          use _ <- result.try(delete_table(users))
 
           // Act
-          Ok(doc_operations.describe_size(users))
+          Ok(describe_size(users))
         }
 
         // Assert
@@ -663,11 +668,11 @@ pub fn tests() -> TestSuite {
       it("list_keys labels each key", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table("doc_ops_keys"))
-          use _ <- result.try(operations.set(users, "a", "1"))
+          use users <- result.try(new_string_table("doc_ops_keys"))
+          use _ <- result.try(set(users, "a", "1"))
 
           // Act
-          Ok(doc_operations.list_keys(users))
+          Ok(list_keys(users))
         }
 
         // Assert
@@ -679,13 +684,11 @@ pub fn tests() -> TestSuite {
       it("list_keys describes a deleted table", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table(
-            "doc_ops_keys_deleted",
-          ))
-          use _ <- result.try(operations.delete_table(users))
+          use users <- result.try(new_string_table("doc_ops_keys_deleted"))
+          use _ <- result.try(delete_table(users))
 
           // Act
-          Ok(doc_operations.list_keys(users))
+          Ok(list_keys(users))
         }
 
         // Assert
@@ -697,12 +700,12 @@ pub fn tests() -> TestSuite {
       it("count_characters adds the value lengths", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table("doc_ops_values"))
-          use _ <- result.try(operations.set(users, "a", "Ada"))
-          use _ <- result.try(operations.set(users, "g", "Grace"))
+          use users <- result.try(new_string_table("doc_ops_values"))
+          use _ <- result.try(set(users, "a", "Ada"))
+          use _ <- result.try(set(users, "g", "Grace"))
 
           // Act
-          Ok(doc_operations.count_characters(users))
+          Ok(count_characters(users))
         }
 
         // Assert
@@ -714,13 +717,11 @@ pub fn tests() -> TestSuite {
       it("count_characters returns 0 for a deleted table", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table(
-            "doc_ops_values_deleted",
-          ))
-          use _ <- result.try(operations.delete_table(users))
+          use users <- result.try(new_string_table("doc_ops_values_deleted"))
+          use _ <- result.try(delete_table(users))
 
           // Act
-          Ok(doc_operations.count_characters(users))
+          Ok(count_characters(users))
         }
 
         // Assert
@@ -732,11 +733,11 @@ pub fn tests() -> TestSuite {
       it("list_pairs shows each pair", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table("doc_ops_pairs"))
-          use _ <- result.try(operations.set(users, "a", "1"))
+          use users <- result.try(new_string_table("doc_ops_pairs"))
+          use _ <- result.try(set(users, "a", "1"))
 
           // Act
-          Ok(doc_operations.list_pairs(users))
+          Ok(list_pairs(users))
         }
 
         // Assert
@@ -748,13 +749,11 @@ pub fn tests() -> TestSuite {
       it("list_pairs describes a deleted table", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table(
-            "doc_ops_pairs_deleted",
-          ))
-          use _ <- result.try(operations.delete_table(users))
+          use users <- result.try(new_string_table("doc_ops_pairs_deleted"))
+          use _ <- result.try(delete_table(users))
 
           // Act
-          Ok(doc_operations.list_pairs(users))
+          Ok(list_pairs(users))
         }
 
         // Assert
@@ -766,10 +765,10 @@ pub fn tests() -> TestSuite {
       it("create_user creates a new user", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table("doc_ops_create"))
+          use users <- result.try(new_string_table("doc_ops_create"))
 
           // Act
-          Ok(doc_operations.create_user(users))
+          Ok(create_user(users))
         }
 
         // Assert
@@ -781,13 +780,11 @@ pub fn tests() -> TestSuite {
       it("create_user finds an existing user", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table(
-            "doc_ops_create_existing",
-          ))
-          use _ <- result.try(operations.set(users, "user:123", "Alice"))
+          use users <- result.try(new_string_table("doc_ops_create_existing"))
+          use _ <- result.try(set(users, "user:123", "Alice"))
 
           // Act
-          Ok(doc_operations.create_user(users))
+          Ok(create_user(users))
         }
 
         // Assert
@@ -799,13 +796,11 @@ pub fn tests() -> TestSuite {
       it("create_user describes a deleted table", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table(
-            "doc_ops_create_deleted",
-          ))
-          use _ <- result.try(operations.delete_table(users))
+          use users <- result.try(new_string_table("doc_ops_create_deleted"))
+          use _ <- result.try(delete_table(users))
 
           // Act
-          Ok(doc_operations.create_user(users))
+          Ok(create_user(users))
         }
 
         // Assert
@@ -817,10 +812,10 @@ pub fn tests() -> TestSuite {
       it("register_user registers a new user", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table("doc_ops_register"))
+          use users <- result.try(new_string_table("doc_ops_register"))
 
           // Act
-          Ok(doc_operations.register_user(users, "user:1", "Ada"))
+          Ok(register_user(users, "user:1", "Ada"))
         }
 
         // Assert
@@ -832,13 +827,11 @@ pub fn tests() -> TestSuite {
       it("register_user rejects a taken user ID", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table(
-            "doc_ops_register_taken",
-          ))
-          use _ <- result.try(operations.set(users, "user:1", "Ada"))
+          use users <- result.try(new_string_table("doc_ops_register_taken"))
+          use _ <- result.try(set(users, "user:1", "Ada"))
 
           // Act
-          Ok(doc_operations.register_user(users, "user:1", "Grace"))
+          Ok(register_user(users, "user:1", "Grace"))
         }
 
         // Assert
@@ -850,13 +843,11 @@ pub fn tests() -> TestSuite {
       it("register_user describes a deleted table", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table(
-            "doc_ops_register_deleted",
-          ))
-          use _ <- result.try(operations.delete_table(users))
+          use users <- result.try(new_string_table("doc_ops_register_deleted"))
+          use _ <- result.try(delete_table(users))
 
           // Act
-          Ok(doc_operations.register_user(users, "user:1", "Ada"))
+          Ok(register_user(users, "user:1", "Ada"))
         }
 
         // Assert
@@ -868,10 +859,10 @@ pub fn tests() -> TestSuite {
       it("acquire_lock gives a free lock", fn() {
         // Arrange
         let result = {
-          use locks <- result.try(helpers.new_string_table("doc_ops_lock"))
+          use locks <- result.try(new_string_table("doc_ops_lock"))
 
           // Act
-          Ok(doc_operations.acquire_lock(locks, "file:1", "worker_a"))
+          Ok(acquire_lock(locks, "file:1", "worker_a"))
         }
 
         // Assert
@@ -883,11 +874,11 @@ pub fn tests() -> TestSuite {
       it("acquire_lock rejects a held lock", fn() {
         // Arrange
         let result = {
-          use locks <- result.try(helpers.new_string_table("doc_ops_lock_held"))
-          use _ <- result.try(operations.set(locks, "file:1", "worker_a"))
+          use locks <- result.try(new_string_table("doc_ops_lock_held"))
+          use _ <- result.try(set(locks, "file:1", "worker_a"))
 
           // Act
-          Ok(doc_operations.acquire_lock(locks, "file:1", "worker_b"))
+          Ok(acquire_lock(locks, "file:1", "worker_b"))
         }
 
         // Assert
@@ -899,13 +890,11 @@ pub fn tests() -> TestSuite {
       it("acquire_lock describes a deleted table", fn() {
         // Arrange
         let result = {
-          use locks <- result.try(helpers.new_string_table(
-            "doc_ops_lock_deleted",
-          ))
-          use _ <- result.try(operations.delete_table(locks))
+          use locks <- result.try(new_string_table("doc_ops_lock_deleted"))
+          use _ <- result.try(delete_table(locks))
 
           // Act
-          Ok(doc_operations.acquire_lock(locks, "file:1", "worker_a"))
+          Ok(acquire_lock(locks, "file:1", "worker_a"))
         }
 
         // Assert
@@ -917,11 +906,11 @@ pub fn tests() -> TestSuite {
       it("take_job processes the job", fn() {
         // Arrange
         let result = {
-          use jobs <- result.try(helpers.new_string_table("doc_ops_take_job"))
-          use _ <- result.try(operations.set(jobs, "job:123", "send_email"))
+          use jobs <- result.try(new_string_table("doc_ops_take_job"))
+          use _ <- result.try(set(jobs, "job:123", "send_email"))
 
           // Act
-          Ok(doc_operations.take_job(jobs))
+          Ok(take_job(jobs))
         }
 
         // Assert
@@ -933,12 +922,10 @@ pub fn tests() -> TestSuite {
       it("take_job finds no job", fn() {
         // Arrange
         let result = {
-          use jobs <- result.try(helpers.new_string_table(
-            "doc_ops_take_job_missing",
-          ))
+          use jobs <- result.try(new_string_table("doc_ops_take_job_missing"))
 
           // Act
-          Ok(doc_operations.take_job(jobs))
+          Ok(take_job(jobs))
         }
 
         // Assert
@@ -950,13 +937,11 @@ pub fn tests() -> TestSuite {
       it("take_job describes a deleted table", fn() {
         // Arrange
         let result = {
-          use jobs <- result.try(helpers.new_string_table(
-            "doc_ops_take_job_deleted",
-          ))
-          use _ <- result.try(operations.delete_table(jobs))
+          use jobs <- result.try(new_string_table("doc_ops_take_job_deleted"))
+          use _ <- result.try(delete_table(jobs))
 
           // Act
-          Ok(doc_operations.take_job(jobs))
+          Ok(take_job(jobs))
         }
 
         // Assert
@@ -968,11 +953,11 @@ pub fn tests() -> TestSuite {
       it("claim_next_job claims the job", fn() {
         // Arrange
         let result = {
-          use queue <- result.try(helpers.new_string_table("doc_ops_claim"))
-          use _ <- result.try(operations.set(queue, "next_job", "send_email"))
+          use queue <- result.try(new_string_table("doc_ops_claim"))
+          use _ <- result.try(set(queue, "next_job", "send_email"))
 
           // Act
-          Ok(doc_operations.claim_next_job(queue, "worker_1"))
+          Ok(claim_next_job(queue, "worker_1"))
         }
 
         // Assert
@@ -984,12 +969,10 @@ pub fn tests() -> TestSuite {
       it("claim_next_job finds no job", fn() {
         // Arrange
         let result = {
-          use queue <- result.try(helpers.new_string_table(
-            "doc_ops_claim_empty",
-          ))
+          use queue <- result.try(new_string_table("doc_ops_claim_empty"))
 
           // Act
-          Ok(doc_operations.claim_next_job(queue, "worker_1"))
+          Ok(claim_next_job(queue, "worker_1"))
         }
 
         // Assert
@@ -1001,13 +984,11 @@ pub fn tests() -> TestSuite {
       it("claim_next_job describes a deleted table", fn() {
         // Arrange
         let result = {
-          use queue <- result.try(helpers.new_string_table(
-            "doc_ops_claim_deleted",
-          ))
-          use _ <- result.try(operations.delete_table(queue))
+          use queue <- result.try(new_string_table("doc_ops_claim_deleted"))
+          use _ <- result.try(delete_table(queue))
 
           // Act
-          Ok(doc_operations.claim_next_job(queue, "worker_1"))
+          Ok(claim_next_job(queue, "worker_1"))
         }
 
         // Assert
@@ -1019,11 +1000,11 @@ pub fn tests() -> TestSuite {
       it("evict_entry returns the old value", fn() {
         // Arrange
         let result = {
-          use cache <- result.try(helpers.new_string_table("doc_ops_evict"))
-          use _ <- result.try(operations.set(cache, "key", "old"))
+          use cache <- result.try(new_string_table("doc_ops_evict"))
+          use _ <- result.try(set(cache, "key", "old"))
 
           // Act
-          Ok(doc_operations.evict_entry(cache, "key"))
+          Ok(evict_entry(cache, "key"))
         }
 
         // Assert
@@ -1035,12 +1016,10 @@ pub fn tests() -> TestSuite {
       it("evict_entry rejects a missing key", fn() {
         // Arrange
         let result = {
-          use cache <- result.try(helpers.new_string_table(
-            "doc_ops_evict_missing",
-          ))
+          use cache <- result.try(new_string_table("doc_ops_evict_missing"))
 
           // Act
-          Ok(doc_operations.evict_entry(cache, "key"))
+          Ok(evict_entry(cache, "key"))
         }
 
         // Assert
@@ -1052,13 +1031,11 @@ pub fn tests() -> TestSuite {
       it("evict_entry describes a deleted table", fn() {
         // Arrange
         let result = {
-          use cache <- result.try(helpers.new_string_table(
-            "doc_ops_evict_deleted",
-          ))
-          use _ <- result.try(operations.delete_table(cache))
+          use cache <- result.try(new_string_table("doc_ops_evict_deleted"))
+          use _ <- result.try(delete_table(cache))
 
           // Act
-          Ok(doc_operations.evict_entry(cache, "key"))
+          Ok(evict_entry(cache, "key"))
         }
 
         // Assert
@@ -1070,11 +1047,11 @@ pub fn tests() -> TestSuite {
       it("use_token returns the token data", fn() {
         // Arrange
         let result = {
-          use tokens <- result.try(helpers.new_string_table("doc_ops_token"))
-          use _ <- result.try(operations.set(tokens, "t1", "reset:ada"))
+          use tokens <- result.try(new_string_table("doc_ops_token"))
+          use _ <- result.try(set(tokens, "t1", "reset:ada"))
 
           // Act
-          Ok(doc_operations.use_token(tokens, "t1"))
+          Ok(use_token(tokens, "t1"))
         }
 
         // Assert
@@ -1086,12 +1063,10 @@ pub fn tests() -> TestSuite {
       it("use_token rejects a used token", fn() {
         // Arrange
         let result = {
-          use tokens <- result.try(helpers.new_string_table(
-            "doc_ops_token_used",
-          ))
+          use tokens <- result.try(new_string_table("doc_ops_token_used"))
 
           // Act
-          Ok(doc_operations.use_token(tokens, "t1"))
+          Ok(use_token(tokens, "t1"))
         }
 
         // Assert
@@ -1103,13 +1078,11 @@ pub fn tests() -> TestSuite {
       it("use_token describes a deleted table", fn() {
         // Arrange
         let result = {
-          use tokens <- result.try(helpers.new_string_table(
-            "doc_ops_token_deleted",
-          ))
-          use _ <- result.try(operations.delete_table(tokens))
+          use tokens <- result.try(new_string_table("doc_ops_token_deleted"))
+          use _ <- result.try(delete_table(tokens))
 
           // Act
-          Ok(doc_operations.use_token(tokens, "t1"))
+          Ok(use_token(tokens, "t1"))
         }
 
         // Assert
@@ -1121,57 +1094,57 @@ pub fn tests() -> TestSuite {
       it("get_then_delete returns the value", fn() {
         // Arrange
         let result = {
-          use cache <- result.try(helpers.new_string_table("doc_ops_get_delete"))
-          use _ <- result.try(operations.set(cache, "key", "value"))
+          use cache <- result.try(new_string_table("doc_ops_get_delete"))
+          use _ <- result.try(set(cache, "key", "value"))
 
           // Act
-          doc_operations.get_then_delete(cache, "key")
+          get_then_delete(cache, "key")
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some("value")))
+        |> be_equal(Ok(Some("value")))
         |> or_fail_with("Should return the value")
       }),
       it("take_value returns the value", fn() {
         // Arrange
         let result = {
-          use cache <- result.try(helpers.new_string_table("doc_ops_take_value"))
-          use _ <- result.try(operations.set(cache, "key", "value"))
+          use cache <- result.try(new_string_table("doc_ops_take_value"))
+          use _ <- result.try(set(cache, "key", "value"))
 
           // Act
-          doc_operations.take_value(cache, "key")
+          take_value(cache, "key")
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some("value")))
+        |> be_equal(Ok(Some("value")))
         |> or_fail_with("Should return the value")
       }),
       it("replace_value stores the new value", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table("doc_ops_replace"))
+          use users <- result.try(new_string_table("doc_ops_replace"))
 
           // Act
-          doc_operations.replace_value(users)
+          replace_value(users)
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some("Bob")))
+        |> be_equal(Ok(Some("Bob")))
         |> or_fail_with("Should store Bob")
       }),
       it("clear_cache leaves an empty table", fn() {
         // Arrange
         let result = {
-          use cache <- result.try(helpers.new_string_table("doc_ops_clear"))
+          use cache <- result.try(new_string_table("doc_ops_clear"))
 
           // Act
-          doc_operations.clear_cache(cache)
+          clear_cache(cache)
         }
 
         // Assert
@@ -1183,32 +1156,28 @@ pub fn tests() -> TestSuite {
       it("match_pairs returns the key and value of each object", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table("doc_ops_match"))
-          use _ <- result.try(operations.set(users, "user:1", "Ada"))
+          use users <- result.try(new_string_table("doc_ops_match"))
+          use _ <- result.try(set(users, "user:1", "Ada"))
 
           // Act
-          doc_operations.match_pairs(users)
+          match_pairs(users)
         }
 
         // Assert
         result
         |> should
-        |> be_equal(
-          Ok([dynamic.list([dynamic.string("user:1"), dynamic.string("Ada")])]),
-        )
+        |> be_equal(Ok([list([string("user:1"), string("Ada")])]))
         |> or_fail_with("Should bind the key and the value")
       }),
       it("match_alice returns only the objects with Alice", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table(
-            "doc_ops_match_object",
-          ))
-          use _ <- result.try(operations.set(users, "user:1", "Alice"))
-          use _ <- result.try(operations.set(users, "user:2", "Bob"))
+          use users <- result.try(new_string_table("doc_ops_match_object"))
+          use _ <- result.try(set(users, "user:1", "Alice"))
+          use _ <- result.try(set(users, "user:2", "Bob"))
 
           // Act
-          doc_operations.match_alice(users)
+          match_alice(users)
         }
 
         // Assert
@@ -1216,7 +1185,7 @@ pub fn tests() -> TestSuite {
         |> should
         |> be_equal(
           Ok([
-            dynamic.array([dynamic.string("user:1"), dynamic.string("Alice")]),
+            array([string("user:1"), string("Alice")]),
           ]),
         )
         |> or_fail_with("Should return only Alice")
@@ -1224,41 +1193,41 @@ pub fn tests() -> TestSuite {
       it("select_values returns each value", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table("doc_ops_select"))
-          use _ <- result.try(operations.set(users, "user:1", "Ada"))
+          use users <- result.try(new_string_table("doc_ops_select"))
+          use _ <- result.try(set(users, "user:1", "Ada"))
 
           // Act
-          doc_operations.select_values(users)
+          select_values(users)
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok([dynamic.string("Ada")]))
+        |> be_equal(Ok([string("Ada")]))
         |> or_fail_with("Should return the value")
       }),
       it("save_and_load restores the saved value", fn() {
         // Arrange
         let result = {
-          use users <- result.try(helpers.new_string_table("doc_ops_save_load"))
+          use users <- result.try(new_string_table("doc_ops_save_load"))
 
           // Act
-          doc_operations.save_and_load(users, "build/doc_ops_save_load.ets")
+          save_and_load(users, "build/doc_ops_save_load.ets")
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(option.Some("Alice")))
+        |> be_equal(Ok(Some("Alice")))
         |> or_fail_with("Should restore Alice")
       }),
       it("tags_of_post returns both tags", fn() {
         // Arrange
         let result = {
-          use tags <- result.try(bag_table.bag_string_table("doc_ops_tags"))
+          use tags <- result.try(bag_string_table("doc_ops_tags"))
 
           // Act
-          doc_operations.tags_of_post(tags)
+          tags_of_post(tags)
         }
 
         // Assert
@@ -1270,11 +1239,11 @@ pub fn tests() -> TestSuite {
       it("remove_tags returns the tags that it removed", fn() {
         // Arrange
         let result = {
-          use tags <- result.try(bag_table.bag_string_table("doc_ops_remove"))
-          use _ <- result.try(doc_operations.tags_of_post(tags))
+          use tags <- result.try(bag_string_table("doc_ops_remove"))
+          use _ <- result.try(tags_of_post(tags))
 
           // Act
-          doc_operations.remove_tags(tags)
+          remove_tags(tags)
         }
 
         // Assert

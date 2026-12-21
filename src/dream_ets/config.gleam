@@ -6,42 +6,14 @@
 ////
 //// ## Quick Start
 ////
-//// ### Create tables <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L16-L49"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+//// ### Create tables <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L5-L10"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ////
 //// ```gleam
-//// pub fn quick_start() -> Result(List(String), table.EtsError) {
-////   // Create a simple string-to-string table
-////   use users <- result.try(
-////     config.new("doc_config_users")
-////     |> config.key_string()
-////     |> config.value_string()
-////     |> config.create(),
-////   )
-////
-////   // Create a counter table (String keys, Int values)
-////   use counter <- result.try(
-////     config.new("doc_config_page_views")
-////     |> config.counter()
-////     |> config.create(),
-////   )
-////
-////   // Create with custom configuration
-////   use cache <- result.try(
-////     config.new("doc_config_cache")
-////     |> config.table_type(config.table_type_set())
-////     |> config.access(config.access_public())
-////     |> config.read_concurrency(True)
-////     |> config.write_concurrency(False)
-////     |> config.key_string()
-////     |> config.value_string()
-////     |> config.create(),
-////   )
-////
-////   Ok([
-////     table.get_table_name(users),
-////     table.get_table_name(counter),
-////     table.get_table_name(cache),
-////   ])
+//// import dream_ets/config.{
+////   access, access_private, access_protected, access_public, compressed, create,
+////   key, key_string, new, read_concurrency, table_type, table_type_bag,
+////   table_type_duplicate_bag, table_type_ordered_set, table_type_set, value,
+////   value_string, write_concurrency,
 //// }
 //// ```
 ////
@@ -155,16 +127,18 @@ pub type Access {
 ///
 /// ## Example
 ///
-/// ### Create a set table <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L51-L57"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a set table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L11-L19"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn set_table() -> Result(table.Table(String, String), table.EtsError) {
-///   config.new("doc_config_set")
-///   |> config.table_type(config.table_type_set())
-///   |> config.key_string()
-///   |> config.value_string()
-///   |> config.create()
-/// }
+/// import dream_ets/encoders.{string_decoder, string_encoder}
+/// import dream_ets/helpers.{increment}
+/// import dream_ets/operations.{get, set}
+/// import dream_ets/table.{type EtsError, type Table, get_table_name}
+/// import gleam/dynamic.{type Dynamic}
+/// import gleam/dynamic/decode.{type Decoder, failure, field, map, success, then}
+/// import gleam/json.{object, parse, to_string}
+/// import gleam/option.{type Option}
+/// import gleam/result.{try}
 /// ```
 pub fn table_type_set() -> TableType {
   Set
@@ -182,17 +156,18 @@ pub fn table_type_set() -> TableType {
 ///
 /// ## Example
 ///
-/// ### Create a leaderboard <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L59-L66"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a leaderboard <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L11-L19"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn leaderboard() -> Result(table.Table(String, String), table.EtsError) {
-///   // Useful for leaderboards or sorted data
-///   config.new("doc_config_leaderboard")
-///   |> config.table_type(config.table_type_ordered_set())
-///   |> config.key_string()
-///   |> config.value_string()
-///   |> config.create()
-/// }
+/// import dream_ets/encoders.{string_decoder, string_encoder}
+/// import dream_ets/helpers.{increment}
+/// import dream_ets/operations.{get, set}
+/// import dream_ets/table.{type EtsError, type Table, get_table_name}
+/// import gleam/dynamic.{type Dynamic}
+/// import gleam/dynamic/decode.{type Decoder, failure, field, map, success, then}
+/// import gleam/json.{object, parse, to_string}
+/// import gleam/option.{type Option}
+/// import gleam/result.{try}
 /// ```
 pub fn table_type_ordered_set() -> TableType {
   OrderedSet
@@ -209,16 +184,16 @@ pub fn table_type_ordered_set() -> TableType {
 ///
 /// ## Example
 ///
-/// ### Create a bag table <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L246-L253"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a bag table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L230-L237"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn tag_bag() -> Result(table.Table(String, String), table.EtsError) {
+/// pub fn tag_bag() -> Result(Table(String, String), EtsError) {
 ///   // A bag keeps several different values under one key
-///   config.new("doc_config_tags")
-///   |> config.table_type(config.table_type_bag())
-///   |> config.key_string()
-///   |> config.value_string()
-///   |> config.create()
+///   new("doc_config_tags")
+///   |> table_type(table_type_bag())
+///   |> key_string()
+///   |> value_string()
+///   |> create()
 /// }
 /// ```
 pub fn table_type_bag() -> TableType {
@@ -236,16 +211,16 @@ pub fn table_type_bag() -> TableType {
 ///
 /// ## Example
 ///
-/// ### Create a duplicate bag table <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L255-L262"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a duplicate bag table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L239-L246"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn event_log() -> Result(table.Table(String, String), table.EtsError) {
+/// pub fn event_log() -> Result(Table(String, String), EtsError) {
 ///   // A duplicate bag also keeps identical values under one key
-///   config.new("doc_config_events")
-///   |> config.table_type(config.table_type_duplicate_bag())
-///   |> config.key_string()
-///   |> config.value_string()
-///   |> config.create()
+///   new("doc_config_events")
+///   |> table_type(table_type_duplicate_bag())
+///   |> key_string()
+///   |> value_string()
+///   |> create()
 /// }
 /// ```
 pub fn table_type_duplicate_bag() -> TableType {
@@ -263,16 +238,18 @@ pub fn table_type_duplicate_bag() -> TableType {
 ///
 /// ## Example
 ///
-/// ### Create a public table <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L68-L74"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a public table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L11-L19"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn public_sessions() -> Result(table.Table(String, String), table.EtsError) {
-///   config.new("doc_config_sessions")
-///   |> config.access(config.access_public())
-///   |> config.key_string()
-///   |> config.value_string()
-///   |> config.create()
-/// }
+/// import dream_ets/encoders.{string_decoder, string_encoder}
+/// import dream_ets/helpers.{increment}
+/// import dream_ets/operations.{get, set}
+/// import dream_ets/table.{type EtsError, type Table, get_table_name}
+/// import gleam/dynamic.{type Dynamic}
+/// import gleam/dynamic/decode.{type Decoder, failure, field, map, success, then}
+/// import gleam/json.{object, parse, to_string}
+/// import gleam/option.{type Option}
+/// import gleam/result.{try}
 /// ```
 pub fn access_public() -> Access {
   Public
@@ -290,20 +267,18 @@ pub fn access_public() -> Access {
 ///
 /// ## Example
 ///
-/// ### Create a protected table <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L76-L86"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a protected table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L11-L19"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn protected_settings() -> Result(
-///   table.Table(String, String),
-///   table.EtsError,
-/// ) {
-///   // Protected: only the owner can write, any process can read
-///   config.new("doc_config_settings")
-///   |> config.access(config.access_protected())
-///   |> config.key_string()
-///   |> config.value_string()
-///   |> config.create()
-/// }
+/// import dream_ets/encoders.{string_decoder, string_encoder}
+/// import dream_ets/helpers.{increment}
+/// import dream_ets/operations.{get, set}
+/// import dream_ets/table.{type EtsError, type Table, get_table_name}
+/// import gleam/dynamic.{type Dynamic}
+/// import gleam/dynamic/decode.{type Decoder, failure, field, map, success, then}
+/// import gleam/json.{object, parse, to_string}
+/// import gleam/option.{type Option}
+/// import gleam/result.{try}
 /// ```
 pub fn access_protected() -> Access {
   Protected
@@ -320,16 +295,22 @@ pub fn access_protected() -> Access {
 ///
 /// ## Example
 ///
-/// ### Create a private table <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L264-L271"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a private table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L248-L261"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn private_scratch() -> Result(table.Table(String, String), table.EtsError) {
+/// pub fn private_scratch() -> Result(Table(String, String), EtsError) {
 ///   // Private: only the owner process can read and write
-///   config.new("doc_config_scratch")
-///   |> config.access(config.access_private())
-///   |> config.key_string()
-///   |> config.value_string()
-///   |> config.create()
+///   new("doc_config_scratch")
+///   |> access(access_private())
+///   |> key_string()
+///   |> value_string()
+///   |> create()
+/// }
+///
+/// fn user_from_json() -> Decoder(User) {
+///   use name <- field("name", decode.string)
+///   use age <- field("age", decode.int)
+///   success(User(name: name, age: age))
 /// }
 /// ```
 pub fn access_private() -> Access {
@@ -363,15 +344,18 @@ pub fn access_private() -> Access {
 ///
 /// ## Example
 ///
-/// ### Create a table <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L88-L93"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L11-L19"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn new_users() -> Result(table.Table(String, String), table.EtsError) {
-///   config.new("doc_config_new_users")
-///   |> config.key_string()
-///   |> config.value_string()
-///   |> config.create()
-/// }
+/// import dream_ets/encoders.{string_decoder, string_encoder}
+/// import dream_ets/helpers.{increment}
+/// import dream_ets/operations.{get, set}
+/// import dream_ets/table.{type EtsError, type Table, get_table_name}
+/// import gleam/dynamic.{type Dynamic}
+/// import gleam/dynamic/decode.{type Decoder, failure, field, map, success, then}
+/// import gleam/json.{object, parse, to_string}
+/// import gleam/option.{type Option}
+/// import gleam/result.{try}
 /// ```
 ///
 /// ## See Also
@@ -410,17 +394,18 @@ pub fn new(name: String) -> TableConfig(k, v) {
 ///
 /// ## Example
 ///
-/// ### Create a sorted table <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L59-L66"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a sorted table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L11-L19"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn leaderboard() -> Result(table.Table(String, String), table.EtsError) {
-///   // Useful for leaderboards or sorted data
-///   config.new("doc_config_leaderboard")
-///   |> config.table_type(config.table_type_ordered_set())
-///   |> config.key_string()
-///   |> config.value_string()
-///   |> config.create()
-/// }
+/// import dream_ets/encoders.{string_decoder, string_encoder}
+/// import dream_ets/helpers.{increment}
+/// import dream_ets/operations.{get, set}
+/// import dream_ets/table.{type EtsError, type Table, get_table_name}
+/// import gleam/dynamic.{type Dynamic}
+/// import gleam/dynamic/decode.{type Decoder, failure, field, map, success, then}
+/// import gleam/json.{object, parse, to_string}
+/// import gleam/option.{type Option}
+/// import gleam/result.{try}
 /// ```
 ///
 /// ## Performance Notes
@@ -475,20 +460,18 @@ pub fn table_type(
 ///
 /// ## Example
 ///
-/// ### Create a protected table <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L76-L86"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a protected table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L11-L19"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn protected_settings() -> Result(
-///   table.Table(String, String),
-///   table.EtsError,
-/// ) {
-///   // Protected: only the owner can write, any process can read
-///   config.new("doc_config_settings")
-///   |> config.access(config.access_protected())
-///   |> config.key_string()
-///   |> config.value_string()
-///   |> config.create()
-/// }
+/// import dream_ets/encoders.{string_decoder, string_encoder}
+/// import dream_ets/helpers.{increment}
+/// import dream_ets/operations.{get, set}
+/// import dream_ets/table.{type EtsError, type Table, get_table_name}
+/// import gleam/dynamic.{type Dynamic}
+/// import gleam/dynamic/decode.{type Decoder, failure, field, map, success, then}
+/// import gleam/json.{object, parse, to_string}
+/// import gleam/option.{type Option}
+/// import gleam/result.{try}
 /// ```
 ///
 /// ## Access Modes
@@ -543,17 +526,18 @@ pub fn access(
 ///
 /// ## Example
 ///
-/// ### Optimize for readers <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L95-L102"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Optimize for readers <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L11-L19"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn read_heavy_cache() -> Result(table.Table(String, String), table.EtsError) {
-///   // Optimize for many simultaneous readers
-///   config.new("doc_config_read_heavy")
-///   |> config.read_concurrency(True)
-///   |> config.key_string()
-///   |> config.value_string()
-///   |> config.create()
-/// }
+/// import dream_ets/encoders.{string_decoder, string_encoder}
+/// import dream_ets/helpers.{increment}
+/// import dream_ets/operations.{get, set}
+/// import dream_ets/table.{type EtsError, type Table, get_table_name}
+/// import gleam/dynamic.{type Dynamic}
+/// import gleam/dynamic/decode.{type Decoder, failure, field, map, success, then}
+/// import gleam/json.{object, parse, to_string}
+/// import gleam/option.{type Option}
+/// import gleam/result.{try}
 /// ```
 ///
 /// ## When to Use
@@ -612,20 +596,18 @@ pub fn read_concurrency(
 ///
 /// ## Example
 ///
-/// ### Optimize for writers <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L104-L114"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Optimize for writers <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L11-L19"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn write_heavy_metrics() -> Result(
-///   table.Table(String, String),
-///   table.EtsError,
-/// ) {
-///   // Optimize for many simultaneous writers
-///   config.new("doc_config_metrics")
-///   |> config.write_concurrency(True)
-///   |> config.key_string()
-///   |> config.value_string()
-///   |> config.create()
-/// }
+/// import dream_ets/encoders.{string_decoder, string_encoder}
+/// import dream_ets/helpers.{increment}
+/// import dream_ets/operations.{get, set}
+/// import dream_ets/table.{type EtsError, type Table, get_table_name}
+/// import gleam/dynamic.{type Dynamic}
+/// import gleam/dynamic/decode.{type Decoder, failure, field, map, success, then}
+/// import gleam/json.{object, parse, to_string}
+/// import gleam/option.{type Option}
+/// import gleam/result.{try}
 /// ```
 ///
 /// ## When to Use
@@ -689,20 +671,18 @@ pub fn write_concurrency(
 ///
 /// ## Example
 ///
-/// ### Compress values <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L116-L126"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Compress values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L11-L19"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn compressed_documents() -> Result(
-///   table.Table(String, String),
-///   table.EtsError,
-/// ) {
-///   // Compress large JSON values
-///   config.new("doc_config_documents")
-///   |> config.compressed(True)
-///   |> config.key_string()
-///   |> config.value_string()
-///   |> config.create()
-/// }
+/// import dream_ets/encoders.{string_decoder, string_encoder}
+/// import dream_ets/helpers.{increment}
+/// import dream_ets/operations.{get, set}
+/// import dream_ets/table.{type EtsError, type Table, get_table_name}
+/// import gleam/dynamic.{type Dynamic}
+/// import gleam/dynamic/decode.{type Decoder, failure, field, map, success, then}
+/// import gleam/json.{object, parse, to_string}
+/// import gleam/option.{type Option}
+/// import gleam/result.{try}
 /// ```
 ///
 /// ## When to Use
@@ -764,51 +744,29 @@ pub fn compressed(
 ///
 /// ## Example
 ///
-/// ### Use a built-in key encoder <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L128-L137"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Use a built-in key encoder <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L11-L19"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn builtin_key_encoder() -> Result(
-///   table.Table(String, String),
-///   table.EtsError,
-/// ) {
-///   // Using built-in encoders
-///   config.new("doc_config_key_builtin")
-///   |> config.key(encoders.string_encoder, encoders.string_decoder())
-///   |> config.value_string()
-///   |> config.create()
-/// }
+/// import dream_ets/encoders.{string_decoder, string_encoder}
+/// import dream_ets/helpers.{increment}
+/// import dream_ets/operations.{get, set}
+/// import dream_ets/table.{type EtsError, type Table, get_table_name}
+/// import gleam/dynamic.{type Dynamic}
+/// import gleam/dynamic/decode.{type Decoder, failure, field, map, success, then}
+/// import gleam/json.{object, parse, to_string}
+/// import gleam/option.{type Option}
+/// import gleam/result.{try}
 /// ```
 ///
 /// ## Custom Encoders
 ///
 /// For custom types, provide your own encoder/decoder:
 ///
-/// ### Use a custom key type <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L139-L161"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Use a custom key type <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L21-L22"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub type UserId {
 ///   UserId(Int)
-/// }
-///
-/// pub fn encode_user_id(id: UserId) -> dynamic.Dynamic {
-///   let UserId(number) = id
-///   dynamic.int(number)
-/// }
-///
-/// pub fn decode_user_id() -> decode.Decoder(UserId) {
-///   decode.int |> decode.map(UserId)
-/// }
-///
-/// pub fn custom_key_encoder() -> Result(option.Option(String), table.EtsError) {
-///   use users <- result.try(
-///     config.new("doc_config_key_custom")
-///     |> config.key(encode_user_id, decode_user_id())
-///     |> config.value_string()
-///     |> config.create(),
-///   )
-///   use _ <- result.try(operations.set(users, UserId(7), "Ada"))
-///   operations.get(users, UserId(7))
-/// }
 /// ```
 ///
 /// ## See Also
@@ -865,18 +823,9 @@ pub fn key(
 ///
 /// ## Example
 ///
-/// ### Use a built-in value encoder <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L163-L172"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Use a built-in value encoder <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L23-L23"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn builtin_value_encoder() -> Result(
-///   table.Table(String, String),
-///   table.EtsError,
-/// ) {
-///   // Using built-in encoders
-///   config.new("doc_config_value_builtin")
-///   |> config.key_string()
-///   |> config.value(encoders.string_encoder, encoders.string_decoder())
-///   |> config.create()
 /// }
 /// ```
 ///
@@ -884,46 +833,181 @@ pub fn key(
 ///
 /// For custom types like JSON or complex structures:
 ///
-/// ### Store a custom type as JSON <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L174-L210"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Store a custom type as JSON <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L25-L196"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub type User {
 ///   User(name: String, age: Int)
 /// }
 ///
-/// pub fn encode_user(user: User) -> dynamic.Dynamic {
-///   json.object([
+/// pub fn quick_start() -> Result(List(String), EtsError) {
+///   // Create a simple string-to-string table
+///   use users <- try(
+///     new("doc_config_users")
+///     |> key_string()
+///     |> value_string()
+///     |> create(),
+///   )
+///
+///   // Create a counter table (String keys, Int values)
+///   use counter <- try(
+///     new("doc_config_page_views")
+///     |> config.counter()
+///     |> create(),
+///   )
+///
+///   // Create with custom configuration
+///   use cache <- try(
+///     new("doc_config_cache")
+///     |> table_type(table_type_set())
+///     |> access(access_public())
+///     |> read_concurrency(True)
+///     |> write_concurrency(False)
+///     |> key_string()
+///     |> value_string()
+///     |> create(),
+///   )
+///
+///   Ok([
+///     get_table_name(users),
+///     get_table_name(counter),
+///     get_table_name(cache),
+///   ])
+/// }
+///
+/// pub fn set_table() -> Result(Table(String, String), EtsError) {
+///   new("doc_config_set")
+///   |> table_type(table_type_set())
+///   |> key_string()
+///   |> value_string()
+///   |> create()
+/// }
+///
+/// pub fn leaderboard() -> Result(Table(String, String), EtsError) {
+///   // Useful for leaderboards or sorted data
+///   new("doc_config_leaderboard")
+///   |> table_type(table_type_ordered_set())
+///   |> key_string()
+///   |> value_string()
+///   |> create()
+/// }
+///
+/// pub fn public_sessions() -> Result(Table(String, String), EtsError) {
+///   new("doc_config_sessions")
+///   |> access(access_public())
+///   |> key_string()
+///   |> value_string()
+///   |> create()
+/// }
+///
+/// pub fn protected_settings() -> Result(Table(String, String), EtsError) {
+///   // Protected: only the owner can write, any process can read
+///   new("doc_config_settings")
+///   |> access(access_protected())
+///   |> key_string()
+///   |> value_string()
+///   |> create()
+/// }
+///
+/// pub fn new_users() -> Result(Table(String, String), EtsError) {
+///   new("doc_config_new_users")
+///   |> key_string()
+///   |> value_string()
+///   |> create()
+/// }
+///
+/// pub fn read_heavy_cache() -> Result(Table(String, String), EtsError) {
+///   // Optimize for many simultaneous readers
+///   new("doc_config_read_heavy")
+///   |> read_concurrency(True)
+///   |> key_string()
+///   |> value_string()
+///   |> create()
+/// }
+///
+/// pub fn write_heavy_metrics() -> Result(Table(String, String), EtsError) {
+///   // Optimize for many simultaneous writers
+///   new("doc_config_metrics")
+///   |> write_concurrency(True)
+///   |> key_string()
+///   |> value_string()
+///   |> create()
+/// }
+///
+/// pub fn compressed_documents() -> Result(Table(String, String), EtsError) {
+///   // Compress large JSON values
+///   new("doc_config_documents")
+///   |> compressed(True)
+///   |> key_string()
+///   |> value_string()
+///   |> create()
+/// }
+///
+/// pub fn builtin_key_encoder() -> Result(Table(String, String), EtsError) {
+///   // Using built-in encoders
+///   new("doc_config_key_builtin")
+///   |> key(string_encoder, string_decoder())
+///   |> value_string()
+///   |> create()
+/// }
+///
+/// pub fn encode_user_id(id: UserId) -> Dynamic {
+///   let UserId(number) = id
+///   dynamic.int(number)
+/// }
+///
+/// pub fn decode_user_id() -> Decoder(UserId) {
+///   decode.int |> map(UserId)
+/// }
+///
+/// pub fn custom_key_encoder() -> Result(Option(String), EtsError) {
+///   use users <- try(
+///     new("doc_config_key_custom")
+///     |> key(encode_user_id, decode_user_id())
+///     |> value_string()
+///     |> create(),
+///   )
+///   use _ <- try(set(users, UserId(7), "Ada"))
+///   get(users, UserId(7))
+/// }
+///
+/// pub fn builtin_value_encoder() -> Result(Table(String, String), EtsError) {
+///   // Using built-in encoders
+///   new("doc_config_value_builtin")
+///   |> key_string()
+///   |> value(string_encoder, string_decoder())
+///   |> create()
+/// }
+///
+/// pub fn encode_user(user: User) -> Dynamic {
+///   object([
 ///     #("name", json.string(user.name)),
 ///     #("age", json.int(user.age)),
 ///   ])
-///   |> json.to_string
+///   |> to_string
 ///   |> dynamic.string
 /// }
 ///
-/// pub fn decode_user() -> decode.Decoder(User) {
-///   use json_text <- decode.then(decode.string)
-///   case json.parse(json_text, user_from_json()) {
-///     Ok(user) -> decode.success(user)
-///     Error(_) -> decode.failure(User("", 0), "User JSON")
+/// pub fn decode_user() -> Decoder(User) {
+///   use json_text <- then(decode.string)
+///   case parse(json_text, user_from_json()) {
+///     Ok(user) -> success(user)
+///     Error(_) -> failure(User("", 0), "User JSON")
 ///   }
 /// }
 ///
-/// fn user_from_json() -> decode.Decoder(User) {
-///   use name <- decode.field("name", decode.string)
-///   use age <- decode.field("age", decode.int)
-///   decode.success(User(name: name, age: age))
+/// pub fn custom_value_encoder() -> Result(Option(User), EtsError) {
+///   use users <- try(
+///     new("doc_config_value_custom")
+///     |> key_string()
+///     |> value(encode_user, decode_user())
+///     |> create(),
+///   )
+///   use _ <- try(set(users, "ada", User("Ada", 36)))
+///   get(users, "ada")
 /// }
 ///
-/// pub fn custom_value_encoder() -> Result(option.Option(User), table.EtsError) {
-///   use users <- result.try(
-///     config.new("doc_config_value_custom")
-///     |> config.key_string()
-///     |> config.value(encode_user, decode_user())
-///     |> config.create(),
-///   )
-///   use _ <- result.try(operations.set(users, "ada", User("Ada", 36)))
-///   operations.get(users, "ada")
-/// }
+/// pub fn counter_table() -> Result(Int, EtsError) {
 /// ```
 ///
 /// ## See Also
@@ -977,15 +1061,18 @@ pub fn value(
 ///
 /// ## Example
 ///
-/// ### Create a table with String keys <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L88-L93"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a table with String keys <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L11-L19"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn new_users() -> Result(table.Table(String, String), table.EtsError) {
-///   config.new("doc_config_new_users")
-///   |> config.key_string()
-///   |> config.value_string()
-///   |> config.create()
-/// }
+/// import dream_ets/encoders.{string_decoder, string_encoder}
+/// import dream_ets/helpers.{increment}
+/// import dream_ets/operations.{get, set}
+/// import dream_ets/table.{type EtsError, type Table, get_table_name}
+/// import gleam/dynamic.{type Dynamic}
+/// import gleam/dynamic/decode.{type Decoder, failure, field, map, success, then}
+/// import gleam/json.{object, parse, to_string}
+/// import gleam/option.{type Option}
+/// import gleam/result.{try}
 /// ```
 ///
 /// ## See Also
@@ -1012,15 +1099,18 @@ pub fn key_string(config: TableConfig(String, v)) -> TableConfig(String, v) {
 ///
 /// ## Example
 ///
-/// ### Create a table with String values <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L88-L93"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a table with String values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L11-L19"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn new_users() -> Result(table.Table(String, String), table.EtsError) {
-///   config.new("doc_config_new_users")
-///   |> config.key_string()
-///   |> config.value_string()
-///   |> config.create()
-/// }
+/// import dream_ets/encoders.{string_decoder, string_encoder}
+/// import dream_ets/helpers.{increment}
+/// import dream_ets/operations.{get, set}
+/// import dream_ets/table.{type EtsError, type Table, get_table_name}
+/// import gleam/dynamic.{type Dynamic}
+/// import gleam/dynamic/decode.{type Decoder, failure, field, map, success, then}
+/// import gleam/json.{object, parse, to_string}
+/// import gleam/option.{type Option}
+/// import gleam/result.{try}
 /// ```
 ///
 /// ## See Also
@@ -1048,19 +1138,19 @@ pub fn value_string(config: TableConfig(k, String)) -> TableConfig(k, String) {
 ///
 /// ## Example
 ///
-/// ### Create a counter table <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L212-L222"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a counter table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L196-L206"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn counter_table() -> Result(Int, table.EtsError) {
+/// pub fn counter_table() -> Result(Int, EtsError) {
 ///   // Create a counter table
-///   use counter <- result.try(
-///     config.new("doc_config_counter")
+///   use counter <- try(
+///     new("doc_config_counter")
 ///     |> config.counter()
-///     |> config.create(),
+///     |> create(),
 ///   )
 ///
 ///   // Use with increment helpers
-///   helpers.increment(counter, "homepage")
+///   increment(counter, "homepage")
 /// }
 /// ```
 ///
@@ -1096,29 +1186,29 @@ pub fn counter(config: TableConfig(String, Int)) -> TableConfig(String, Int) {
 ///
 /// ## Example
 ///
-/// ### Create tables <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/doc_config.gleam#L224-L244"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create tables <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L208-L228"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn create_tables() -> Result(List(String), table.EtsError) {
+/// pub fn create_tables() -> Result(List(String), EtsError) {
 ///   // Create a simple table
-///   use users <- result.try(
-///     config.new("doc_config_create_users")
-///     |> config.key_string()
-///     |> config.value_string()
-///     |> config.create(),
+///   use users <- try(
+///     new("doc_config_create_users")
+///     |> key_string()
+///     |> value_string()
+///     |> create(),
 ///   )
 ///
 ///   // Create with custom settings
-///   use cache <- result.try(
-///     config.new("doc_config_create_cache")
-///     |> config.read_concurrency(True)
-///     |> config.write_concurrency(True)
-///     |> config.key_string()
-///     |> config.value_string()
-///     |> config.create(),
+///   use cache <- try(
+///     new("doc_config_create_cache")
+///     |> read_concurrency(True)
+///     |> write_concurrency(True)
+///     |> key_string()
+///     |> value_string()
+///     |> create(),
 ///   )
 ///
-///   Ok([table.get_table_name(users), table.get_table_name(cache)])
+///   Ok([get_table_name(users), get_table_name(cache)])
 /// }
 /// ```
 ///

@@ -5,7 +5,7 @@
 
 import dream_ets/table.{type EtsError, type Table}
 import gleam/option.{None, Some}
-import gleam/result
+import gleam/result.{map_error, replace, try}
 import snippets/guide_caching_entry.{type Entry, type Profile}
 import snippets/guide_caching_lookup.{lookup, remember}
 
@@ -22,9 +22,7 @@ pub fn get_profile(
   now: Int,
   load: fn(String) -> Result(Profile, String),
 ) -> Result(Profile, CacheError) {
-  use cached <- result.try(
-    lookup(cache, user_id, now) |> result.map_error(CacheFailed),
-  )
+  use cached <- try(lookup(cache, user_id, now) |> map_error(CacheFailed))
   case cached {
     Some(profile) -> Ok(profile)
     None -> load_and_remember(cache, user_id, now, load)
@@ -37,8 +35,8 @@ fn load_and_remember(
   now: Int,
   load: fn(String) -> Result(Profile, String),
 ) -> Result(Profile, CacheError) {
-  use profile <- result.try(load(user_id) |> result.map_error(LoadFailed))
+  use profile <- try(load(user_id) |> map_error(LoadFailed))
   remember(cache, user_id, profile, now)
-  |> result.replace(profile)
-  |> result.map_error(CacheFailed)
+  |> replace(profile)
+  |> map_error(CacheFailed)
 }

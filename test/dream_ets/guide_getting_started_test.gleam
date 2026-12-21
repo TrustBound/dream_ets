@@ -2,29 +2,31 @@
 //// (docs/guides/getting-started.md). Each test runs a snippet and asserts
 //// the exact value that the guide shows.
 
-import dream_ets/config
-import dream_ets/encoders
-import dream_ets/helpers
-import dream_ets/operations
-import dream_ets/table
+import dream_ets/config.{
+  access, access_private, create, key_string, new, value, value_string,
+}
+import dream_ets/encoders.{string_decoder}
+import dream_ets/helpers.{new_string_table}
+import dream_ets/operations.{delete_table, get, set}
+import dream_ets/table.{InvalidValue, TableAlreadyExists, TableNotFound}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{describe, it}
-import fixtures/other_process
-import gleam/dynamic
-import gleam/option.{Some}
+import fixtures/other_process.{run}
+import gleam/dynamic.{int}
+import gleam/option.{None, Some}
 import snippets/guide_getting_started_errors.{describe_lookup}
-import snippets/guide_getting_started_first_table
-import snippets/guide_getting_started_owner
-import snippets/guide_getting_started_share
-import snippets/guide_getting_started_tables
-import snippets/guide_getting_started_types
+import snippets/guide_getting_started_first_table.{first_table}
+import snippets/guide_getting_started_owner.{create_in_short_process}
+import snippets/guide_getting_started_share.{write_from_three_processes}
+import snippets/guide_getting_started_tables.{create_tables, greet}
+import snippets/guide_getting_started_types.{price_of_product_42}
 
 pub fn tests() -> TestSuite {
   describe("getting started guide", [
     it("step 1: first_table reads back the stored name", fn() {
       // Act
-      let name = guide_getting_started_first_table.first_table()
+      let name = first_table()
 
       // Assert
       name
@@ -34,36 +36,36 @@ pub fn tests() -> TestSuite {
     }),
     it("step 1: get returns None for a key that is not stored", fn() {
       // Arrange
-      let assert Ok(names) = helpers.new_string_table("guide_gs_missing_key")
+      let assert Ok(names) = new_string_table("guide_gs_missing_key")
 
       // Act
-      let name = operations.get(names, "user:2")
+      let name = get(names, "user:2")
 
       // Assert
       name
       |> should
-      |> be_equal(Ok(option.None))
+      |> be_equal(Ok(None))
       |> or_fail_with("Expected no value")
     }),
     it("step 1: a second table with the same name is refused", fn() {
       // Arrange
-      let assert Ok(_) = helpers.new_string_table("guide_gs_same_name")
+      let assert Ok(_) = new_string_table("guide_gs_same_name")
 
       // Act
-      let second = helpers.new_string_table("guide_gs_same_name")
+      let second = new_string_table("guide_gs_same_name")
 
       // Assert
       second
       |> should
-      |> be_equal(Error(table.TableAlreadyExists))
+      |> be_equal(Error(TableAlreadyExists))
       |> or_fail_with("Expected TableAlreadyExists")
     }),
     it("step 2: three processes write to one table", fn() {
       // Arrange
-      let assert Ok(names) = helpers.new_string_table("guide_gs_share")
+      let assert Ok(names) = new_string_table("guide_gs_share")
 
       // Act
-      let keys = guide_getting_started_share.write_from_three_processes(names)
+      let keys = write_from_three_processes(names)
 
       // Assert
       keys
@@ -73,22 +75,22 @@ pub fn tests() -> TestSuite {
     }),
     it("step 3: a table goes away with its owner process", fn() {
       // Act
-      let name = guide_getting_started_owner.create_in_short_process()
+      let name = create_in_short_process()
 
       // Assert
       name
       |> should
-      |> be_equal(Error(table.TableNotFound))
+      |> be_equal(Error(TableNotFound))
       |> or_fail_with("Expected TableNotFound after the owner stopped")
     }),
     it("step 3: greet reads the tables made at start-up", fn() {
       // Arrange
-      let assert Ok(tables) = guide_getting_started_tables.create_tables()
-      let assert Ok(Nil) = operations.set(tables.names, "user:1", "Alice")
-      let assert Ok(_) = guide_getting_started_tables.greet(tables, "user:1")
+      let assert Ok(tables) = create_tables()
+      let assert Ok(Nil) = set(tables.names, "user:1", "Alice")
+      let assert Ok(_) = greet(tables, "user:1")
 
       // Act
-      let greeting = guide_getting_started_tables.greet(tables, "user:1")
+      let greeting = greet(tables, "user:1")
 
       // Assert
       greeting
@@ -98,7 +100,7 @@ pub fn tests() -> TestSuite {
     }),
     it("step 4: price_of_product_42 reads back the Float", fn() {
       // Act
-      let price = guide_getting_started_types.price_of_product_42()
+      let price = price_of_product_42()
 
       // Assert
       price
@@ -108,8 +110,8 @@ pub fn tests() -> TestSuite {
     }),
     it("failures: describe_lookup finds a stored name", fn() {
       // Arrange
-      let assert Ok(names) = helpers.new_string_table("guide_gs_describe_found")
-      let assert Ok(Nil) = operations.set(names, "user:1", "Alice")
+      let assert Ok(names) = new_string_table("guide_gs_describe_found")
+      let assert Ok(Nil) = set(names, "user:1", "Alice")
 
       // Act
       let message = describe_lookup(names, "user:1")
@@ -122,8 +124,7 @@ pub fn tests() -> TestSuite {
     }),
     it("failures: describe_lookup reports a missing key", fn() {
       // Arrange
-      let assert Ok(names) =
-        helpers.new_string_table("guide_gs_describe_missing")
+      let assert Ok(names) = new_string_table("guide_gs_describe_missing")
 
       // Act
       let message = describe_lookup(names, "user:2")
@@ -136,9 +137,8 @@ pub fn tests() -> TestSuite {
     }),
     it("failures: describe_lookup reports a deleted table", fn() {
       // Arrange
-      let assert Ok(names) =
-        helpers.new_string_table("guide_gs_describe_deleted")
-      let assert Ok(Nil) = operations.delete_table(names)
+      let assert Ok(names) = new_string_table("guide_gs_describe_deleted")
+      let assert Ok(Nil) = delete_table(names)
 
       // Act
       let message = describe_lookup(names, "user:1")
@@ -153,14 +153,11 @@ pub fn tests() -> TestSuite {
       // Arrange
       // This encoder stores an Int, but the decoder wants a String
       let assert Ok(names) =
-        config.new("guide_gs_describe_decode")
-        |> config.key_string()
-        |> config.value(
-          fn(_name: String) { dynamic.int(7) },
-          encoders.string_decoder(),
-        )
-        |> config.create()
-      let assert Ok(Nil) = operations.set(names, "user:1", "Alice")
+        new("guide_gs_describe_decode")
+        |> key_string()
+        |> value(fn(_name: String) { int(7) }, string_decoder())
+        |> create()
+      let assert Ok(Nil) = set(names, "user:1", "Alice")
 
       // Act
       let message = describe_lookup(names, "user:1")
@@ -174,14 +171,14 @@ pub fn tests() -> TestSuite {
     it("failures: describe_lookup reports a refused lookup", fn() {
       // Arrange
       let assert Ok(names) =
-        config.new("guide_gs_describe_private")
-        |> config.access(config.access_private())
-        |> config.key_string()
-        |> config.value_string()
-        |> config.create()
+        new("guide_gs_describe_private")
+        |> access(access_private())
+        |> key_string()
+        |> value_string()
+        |> create()
 
       // Act
-      let message = other_process.run(fn() { describe_lookup(names, "user:1") })
+      let message = run(fn() { describe_lookup(names, "user:1") })
 
       // Assert
       message
@@ -194,14 +191,14 @@ pub fn tests() -> TestSuite {
     it("failures: a config with no value encoder is refused", fn() {
       // Act
       let created =
-        config.new("guide_gs_no_value")
-        |> config.key_string()
-        |> config.create()
+        new("guide_gs_no_value")
+        |> key_string()
+        |> create()
 
       // Assert
       created
       |> should
-      |> be_equal(Error(table.InvalidValue))
+      |> be_equal(Error(InvalidValue))
       |> or_fail_with("Expected InvalidValue")
     }),
   ])

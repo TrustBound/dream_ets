@@ -12,10 +12,12 @@ import dream_ets/guide_saving_test
 import dream_ets/helpers_test
 import dream_ets/operations_test
 import dream_ets/table_test
-import dream_test/coverage
+import dream_test/coverage.{json_path, minimum_percent, show_missing}
 import dream_test/reporters/bdd
 import dream_test/reporters/progress
-import dream_test/runner
+import dream_test/runner.{
+  exit_on_failure, progress_reporter, results_reporters, run,
+}
 import snippets/guide_caching_testing
 import snippets/guide_counting_testing
 import snippets/guide_getting_started_testing
@@ -43,14 +45,14 @@ pub fn main() {
     guide_saving_test.tests(),
     guide_saving_testing.tests(),
   ])
-  |> runner.progress_reporter(progress.new())
-  |> runner.results_reporters([bdd.new()])
+  |> progress_reporter(progress.new())
+  |> results_reporters([bdd.new()])
   |> runner.coverage(
     coverage.new()
-    |> coverage.show_missing()
-    |> coverage.minimum_percent(100.0)
-    |> coverage.json_path("build/coverage/coverage.json"),
+    |> show_missing()
+    |> minimum_percent(100.0)
+    |> json_path("build/coverage/coverage.json"),
   )
-  |> runner.exit_on_failure()
-  |> runner.run()
+  |> exit_on_failure()
+  |> run()
 }

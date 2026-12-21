@@ -1,11 +1,14 @@
 //// Tests for `dream_ets/encoders`.
 
-import dream_ets/encoders
+import dream_ets/encoders.{
+  bool_decoder, bool_encoder, float_decoder, float_encoder, int_decoder,
+  int_encoder, string_decoder, string_encoder,
+}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{describe, group, it}
-import gleam/dynamic
-import gleam/dynamic/decode
+import gleam/dynamic.{bool, float, int, string}
+import gleam/dynamic/decode.{DecodeError, run}
 
 pub fn tests() -> TestSuite {
   describe("dream_ets/encoders", [
@@ -15,22 +18,22 @@ pub fn tests() -> TestSuite {
         let text = "hello"
 
         // Act
-        let result = encoders.string_encoder(text)
+        let result = string_encoder(text)
 
         // Assert
         result
         |> should
-        |> be_equal(dynamic.string("hello"))
+        |> be_equal(string("hello"))
         |> or_fail_with("Should encode the String unchanged")
       }),
     ]),
     group("string_decoder", [
       it("decodes a dynamic String", fn() {
         // Arrange
-        let data = dynamic.string("hello")
+        let data = string("hello")
 
         // Act
-        let result = decode.run(data, encoders.string_decoder())
+        let result = run(data, string_decoder())
 
         // Assert
         result
@@ -40,15 +43,15 @@ pub fn tests() -> TestSuite {
       }),
       it("rejects a dynamic Int", fn() {
         // Arrange
-        let data = dynamic.int(1)
+        let data = int(1)
 
         // Act
-        let result = decode.run(data, encoders.string_decoder())
+        let result = run(data, string_decoder())
 
         // Assert
         result
         |> should
-        |> be_equal(Error([decode.DecodeError("String", "Int", [])]))
+        |> be_equal(Error([DecodeError("String", "Int", [])]))
         |> or_fail_with("Should reject the Int")
       }),
     ]),
@@ -58,22 +61,22 @@ pub fn tests() -> TestSuite {
         let number = 42
 
         // Act
-        let result = encoders.int_encoder(number)
+        let result = int_encoder(number)
 
         // Assert
         result
         |> should
-        |> be_equal(dynamic.int(42))
+        |> be_equal(int(42))
         |> or_fail_with("Should encode the Int unchanged")
       }),
     ]),
     group("int_decoder", [
       it("decodes a dynamic Int", fn() {
         // Arrange
-        let data = dynamic.int(42)
+        let data = int(42)
 
         // Act
-        let result = decode.run(data, encoders.int_decoder())
+        let result = run(data, int_decoder())
 
         // Assert
         result
@@ -83,15 +86,15 @@ pub fn tests() -> TestSuite {
       }),
       it("rejects a dynamic String", fn() {
         // Arrange
-        let data = dynamic.string("42")
+        let data = string("42")
 
         // Act
-        let result = decode.run(data, encoders.int_decoder())
+        let result = run(data, int_decoder())
 
         // Assert
         result
         |> should
-        |> be_equal(Error([decode.DecodeError("Int", "String", [])]))
+        |> be_equal(Error([DecodeError("Int", "String", [])]))
         |> or_fail_with("Should reject the String")
       }),
     ]),
@@ -101,22 +104,22 @@ pub fn tests() -> TestSuite {
         let flag = True
 
         // Act
-        let result = encoders.bool_encoder(flag)
+        let result = bool_encoder(flag)
 
         // Assert
         result
         |> should
-        |> be_equal(dynamic.bool(True))
+        |> be_equal(bool(True))
         |> or_fail_with("Should encode the Bool unchanged")
       }),
     ]),
     group("bool_decoder", [
       it("decodes a dynamic Bool", fn() {
         // Arrange
-        let data = dynamic.bool(False)
+        let data = bool(False)
 
         // Act
-        let result = decode.run(data, encoders.bool_decoder())
+        let result = run(data, bool_decoder())
 
         // Assert
         result
@@ -126,15 +129,15 @@ pub fn tests() -> TestSuite {
       }),
       it("rejects a dynamic Int", fn() {
         // Arrange
-        let data = dynamic.int(1)
+        let data = int(1)
 
         // Act
-        let result = decode.run(data, encoders.bool_decoder())
+        let result = run(data, bool_decoder())
 
         // Assert
         result
         |> should
-        |> be_equal(Error([decode.DecodeError("Bool", "Int", [])]))
+        |> be_equal(Error([DecodeError("Bool", "Int", [])]))
         |> or_fail_with("Should reject the Int")
       }),
     ]),
@@ -144,22 +147,22 @@ pub fn tests() -> TestSuite {
         let number = 3.5
 
         // Act
-        let result = encoders.float_encoder(number)
+        let result = float_encoder(number)
 
         // Assert
         result
         |> should
-        |> be_equal(dynamic.float(3.5))
+        |> be_equal(float(3.5))
         |> or_fail_with("Should encode the Float unchanged")
       }),
     ]),
     group("float_decoder", [
       it("decodes a dynamic Float", fn() {
         // Arrange
-        let data = dynamic.float(3.5)
+        let data = float(3.5)
 
         // Act
-        let result = decode.run(data, encoders.float_decoder())
+        let result = run(data, float_decoder())
 
         // Assert
         result
@@ -169,15 +172,15 @@ pub fn tests() -> TestSuite {
       }),
       it("rejects a dynamic Int", fn() {
         // Arrange
-        let data = dynamic.int(3)
+        let data = int(3)
 
         // Act
-        let result = decode.run(data, encoders.float_decoder())
+        let result = run(data, float_decoder())
 
         // Assert
         result
         |> should
-        |> be_equal(Error([decode.DecodeError("Float", "Int", [])]))
+        |> be_equal(Error([DecodeError("Float", "Int", [])]))
         |> or_fail_with("Should reject the Int")
       }),
     ]),

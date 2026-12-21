@@ -2,7 +2,7 @@
 ////
 //// Tests `unlock` from step 1.
 
-import dream_ets/helpers
+import dream_ets/helpers.{new_string_table}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{describe, it}
@@ -12,7 +12,7 @@ pub fn tests() -> TestSuite {
   describe("unlock", [
     it("keeps a lock that another owner holds", fn() {
       // Arrange
-      let assert Ok(locks) = helpers.new_string_table("unlock_test_other")
+      let assert Ok(locks) = new_string_table("unlock_test_other")
       let assert Ok(True) = try_lock(locks, "report:42", "worker:1")
 
       // Act
@@ -26,7 +26,7 @@ pub fn tests() -> TestSuite {
     }),
     it("releases the lock of its owner", fn() {
       // Arrange
-      let assert Ok(locks) = helpers.new_string_table("unlock_test_owner")
+      let assert Ok(locks) = new_string_table("unlock_test_owner")
       let assert Ok(True) = try_lock(locks, "report:42", "worker:1")
 
       // Act
