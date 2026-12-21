@@ -4,7 +4,7 @@
 //// the new total afterwards, so many processes cannot spend more than the
 //// quota together.
 
-import dream_ets/helpers.{decrement, decrement_by, increment_by}
+import dream_ets/helpers.{add_to_counter, decrement, remove_from_counter}
 import dream_ets/table.{type EtsError, type Table}
 import gleam/int.{max}
 import gleam/result.{map_error, try}
@@ -25,7 +25,7 @@ pub fn spend(
 ) -> Result(Int, SpendError) {
   // Spend first: the new total includes every request that came before
   use total <- try(
-    increment_by(spent, user_id, cost)
+    add_to_counter(spent, user_id, cost)
     |> map_error(StorageFailed),
   )
   case total > daily_credits {
@@ -52,7 +52,7 @@ fn give_back(
   // Other refused requests can still hold credits for a moment, so the
   // number can be below zero. Report 0 then.
   use _ <- try(
-    decrement_by(spent, user_id, cost)
+    remove_from_counter(spent, user_id, cost)
     |> map_error(StorageFailed),
   )
   Error(NotEnoughCredits(left: max(0, daily_credits - total + cost)))

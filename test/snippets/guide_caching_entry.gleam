@@ -3,7 +3,7 @@
 //// A cache table for user profiles. Each entry is stored as an Erlang
 //// tuple, with the time at which it becomes stale.
 
-import dream_ets/config.{create, key_string, new, value}
+import dream_ets/config.{create, new, set_string_key, value}
 import dream_ets/table.{type EtsError, type Table}
 import gleam/dynamic.{type Dynamic, array}
 import gleam/dynamic/decode.{type Decoder, field, success}
@@ -21,7 +21,7 @@ pub fn create_profile_cache(
   name: String,
 ) -> Result(Table(String, Entry), EtsError) {
   new(name)
-  |> key_string()
+  |> set_string_key()
   |> value(encode_entry, entry_decoder())
   |> create()
 }

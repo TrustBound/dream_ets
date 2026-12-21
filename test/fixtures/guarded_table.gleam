@@ -3,8 +3,8 @@
 //// ETS refuses it in another process.
 
 import dream_ets/config.{
-  access, access_private, access_protected, counter, create, key_string, new,
-  value_string,
+  access, access_private, access_protected, counter, create, new, set_string_key,
+  set_string_value,
 }
 import dream_ets/table.{type EtsError, type Table}
 
@@ -13,8 +13,8 @@ pub fn protected_string_table(
   name: String,
 ) -> Result(Table(String, String), EtsError) {
   new(name)
-  |> key_string()
-  |> value_string()
+  |> set_string_key()
+  |> set_string_value()
   |> access(access_protected())
   |> create()
 }
@@ -24,8 +24,8 @@ pub fn private_string_table(
   name: String,
 ) -> Result(Table(String, String), EtsError) {
   new(name)
-  |> key_string()
-  |> value_string()
+  |> set_string_key()
+  |> set_string_value()
   |> access(access_private())
   |> create()
 }

@@ -1,9 +1,9 @@
 //// Tests for the snippets that the doc comments in `src/` show.
 //// Each test checks the exact result of one snippet function.
 
-import dream_ets/helpers.{new_string_table}
+import dream_ets/helpers.{create_string_table}
 import dream_ets/operations.{delete_table, get, save_to_file, set}
-import dream_ets/table.{get_table_name}
+import dream_ets/table.{TableNotFound, get_table_name}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{describe, group, it}
@@ -114,11 +114,10 @@ pub fn tests() -> TestSuite {
     ]),
     group("table", [
       it("same_table_after_load returns True", fn() {
-        // Arrange
+        // Act
         let result = {
-          use cache <- result.try(new_string_table("doc_table_same_ref"))
+          use cache <- result.try(create_string_table("doc_table_same_ref"))
 
-          // Act
           same_table_after_load(cache, "build/doc_table_same_ref.ets")
         }
 
@@ -139,11 +138,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return the name of the table")
       }),
       it("stored_key encodes the key as a String", fn() {
-        // Arrange
+        // Act
         let result = {
-          use cache <- result.map(new_string_table("doc_table_key_enc"))
+          use cache <- result.map(create_string_table("doc_table_key_enc"))
 
-          // Act
           stored_key(cache)
         }
 
@@ -154,11 +152,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should encode the key as a dynamic String")
       }),
       it("read_key decodes the key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use cache <- result.map(new_string_table("doc_table_key_dec"))
+          use cache <- result.map(create_string_table("doc_table_key_dec"))
 
-          // Act
           read_key(cache)
         }
 
@@ -169,11 +166,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should decode the key")
       }),
       it("stored_value encodes the value as a String", fn() {
-        // Arrange
+        // Act
         let result = {
-          use cache <- result.map(new_string_table("doc_table_value_enc"))
+          use cache <- result.map(create_string_table("doc_table_value_enc"))
 
-          // Act
           stored_value(cache)
         }
 
@@ -184,11 +180,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should encode the value as a dynamic String")
       }),
       it("read_value decodes the value", fn() {
-        // Arrange
+        // Act
         let result = {
-          use cache <- result.map(new_string_table("doc_table_value_dec"))
+          use cache <- result.map(create_string_table("doc_table_value_dec"))
 
-          // Act
           read_value(cache)
         }
 
@@ -201,13 +196,14 @@ pub fn tests() -> TestSuite {
       it("typed_view reads the loaded table", fn() {
         // Arrange
         let filename = "build/doc_table_loaded.ets"
+
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_table_loaded"))
+          use users <- result.try(create_string_table("doc_table_loaded"))
           use _ <- result.try(set(users, "user:123", "Alice"))
           use _ <- result.try(save_to_file(users, filename))
           use _ <- result.try(delete_table(users))
 
-          // Act
           typed_view(filename)
         }
 
@@ -538,11 +534,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should delete the value")
       }),
       it("set_twice stores the second value", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_set_twice"))
+          use users <- result.try(create_string_table("doc_ops_set_twice"))
 
-          // Act
           use _ <- result.try(set_twice(users))
           get(users, "user:123")
         }
@@ -554,12 +549,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should store Bob")
       }),
       it("describe_user describes a found user", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_describe_found"))
+          use users <- result.try(create_string_table("doc_ops_describe_found"))
           use _ <- result.try(set(users, "user:123", "Alice"))
 
-          // Act
           Ok(describe_user(users, "user:123"))
         }
 
@@ -570,11 +564,12 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should find Alice")
       }),
       it("describe_user describes a missing user", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_describe_missing"))
+          use users <- result.try(create_string_table(
+            "doc_ops_describe_missing",
+          ))
 
-          // Act
           Ok(describe_user(users, "user:123"))
         }
 
@@ -585,28 +580,30 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should not find the user")
       }),
       it("describe_user describes a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_describe_deleted"))
+          use users <- result.try(create_string_table(
+            "doc_ops_describe_deleted",
+          ))
           use _ <- result.try(delete_table(users))
 
-          // Act
           Ok(describe_user(users, "user:123"))
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok("Lookup failed: TableNotFound"))
+        |> be_equal(Ok(
+          "Lookup failed: the ETS table does not exist, or it was deleted",
+        ))
         |> or_fail_with("Should report the deleted table")
       }),
       it("remove_user deletes the user", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_remove"))
+          use users <- result.try(create_string_table("doc_ops_remove"))
           use _ <- result.try(set(users, "user:123", "Alice"))
 
-          // Act
           use _ <- result.try(remove_user(users))
           get(users, "user:123")
         }
@@ -618,11 +615,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should delete the user")
       }),
       it("drop_table deletes the table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_drop"))
+          use users <- result.try(create_string_table("doc_ops_drop"))
 
-          // Act
           drop_table(users)
         }
 
@@ -633,13 +629,12 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should delete the table")
       }),
       it("describe_size counts the entries", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_size"))
+          use users <- result.try(create_string_table("doc_ops_size"))
           use _ <- result.try(set(users, "a", "1"))
           use _ <- result.try(set(users, "b", "2"))
 
-          // Act
           Ok(describe_size(users))
         }
 
@@ -650,28 +645,28 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should count two entries")
       }),
       it("describe_size describes a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_size_deleted"))
+          use users <- result.try(create_string_table("doc_ops_size_deleted"))
           use _ <- result.try(delete_table(users))
 
-          // Act
           Ok(describe_size(users))
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok("Size failed: TableNotFound"))
+        |> be_equal(Ok(
+          "Size failed: the ETS table does not exist, or it was deleted",
+        ))
         |> or_fail_with("Should report the deleted table")
       }),
       it("list_keys labels each key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_keys"))
+          use users <- result.try(create_string_table("doc_ops_keys"))
           use _ <- result.try(set(users, "a", "1"))
 
-          // Act
           Ok(list_keys(users))
         }
 
@@ -682,30 +677,30 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should label the key")
       }),
       it("list_keys describes a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_keys_deleted"))
+          use users <- result.try(create_string_table("doc_ops_keys_deleted"))
           use _ <- result.try(delete_table(users))
 
-          // Act
           Ok(list_keys(users))
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(["Keys failed: TableNotFound"]))
+        |> be_equal(
+          Ok(["Keys failed: the ETS table does not exist, or it was deleted"]),
+        )
         |> or_fail_with("Should report the deleted table")
       }),
       it("count_characters adds the value lengths", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_values"))
+          use users <- result.try(create_string_table("doc_ops_values"))
           use _ <- result.try(set(users, "a", "Ada"))
           use _ <- result.try(set(users, "g", "Grace"))
 
-          // Act
-          Ok(count_characters(users))
+          count_characters(users)
         }
 
         // Assert
@@ -714,29 +709,27 @@ pub fn tests() -> TestSuite {
         |> be_equal(Ok(8))
         |> or_fail_with("Should count 8 characters")
       }),
-      it("count_characters returns 0 for a deleted table", fn() {
-        // Arrange
+      it("count_characters returns the error for a deleted table", fn() {
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_values_deleted"))
+          use users <- result.try(create_string_table("doc_ops_values_deleted"))
           use _ <- result.try(delete_table(users))
 
-          // Act
-          Ok(count_characters(users))
+          count_characters(users)
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(0))
-        |> or_fail_with("Should count no characters")
+        |> be_equal(Error(TableNotFound))
+        |> or_fail_with("Should preserve the error of a missing table")
       }),
       it("list_pairs shows each pair", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_pairs"))
+          use users <- result.try(create_string_table("doc_ops_pairs"))
           use _ <- result.try(set(users, "a", "1"))
 
-          // Act
           Ok(list_pairs(users))
         }
 
@@ -747,27 +740,27 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should show the pair")
       }),
       it("list_pairs describes a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_pairs_deleted"))
+          use users <- result.try(create_string_table("doc_ops_pairs_deleted"))
           use _ <- result.try(delete_table(users))
 
-          // Act
           Ok(list_pairs(users))
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(["List failed: TableNotFound"]))
+        |> be_equal(
+          Ok(["List failed: the ETS table does not exist, or it was deleted"]),
+        )
         |> or_fail_with("Should report the deleted table")
       }),
       it("create_user creates a new user", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_create"))
+          use users <- result.try(create_string_table("doc_ops_create"))
 
-          // Act
           Ok(create_user(users))
         }
 
@@ -778,12 +771,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should create the user")
       }),
       it("create_user finds an existing user", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_create_existing"))
+          use users <- result.try(create_string_table("doc_ops_create_existing"))
           use _ <- result.try(set(users, "user:123", "Alice"))
 
-          // Act
           Ok(create_user(users))
         }
 
@@ -794,27 +786,27 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should find the user")
       }),
       it("create_user describes a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_create_deleted"))
+          use users <- result.try(create_string_table("doc_ops_create_deleted"))
           use _ <- result.try(delete_table(users))
 
-          // Act
           Ok(create_user(users))
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok("Insert failed: TableNotFound"))
+        |> be_equal(Ok(
+          "Insert failed: the ETS table does not exist, or it was deleted",
+        ))
         |> or_fail_with("Should report the deleted table")
       }),
       it("register_user registers a new user", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_register"))
+          use users <- result.try(create_string_table("doc_ops_register"))
 
-          // Act
           Ok(register_user(users, "user:1", "Ada"))
         }
 
@@ -825,12 +817,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should register the user")
       }),
       it("register_user rejects a taken user ID", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_register_taken"))
+          use users <- result.try(create_string_table("doc_ops_register_taken"))
           use _ <- result.try(set(users, "user:1", "Ada"))
 
-          // Act
           Ok(register_user(users, "user:1", "Grace"))
         }
 
@@ -841,27 +832,31 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should reject the taken ID")
       }),
       it("register_user describes a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_register_deleted"))
+          use users <- result.try(create_string_table(
+            "doc_ops_register_deleted",
+          ))
           use _ <- result.try(delete_table(users))
 
-          // Act
           Ok(register_user(users, "user:1", "Ada"))
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(Error("Database error: TableNotFound")))
+        |> be_equal(
+          Ok(Error(
+            "Database error: the ETS table does not exist, or it was deleted",
+          )),
+        )
         |> or_fail_with("Should report the deleted table")
       }),
       it("acquire_lock gives a free lock", fn() {
-        // Arrange
+        // Act
         let result = {
-          use locks <- result.try(new_string_table("doc_ops_lock"))
+          use locks <- result.try(create_string_table("doc_ops_lock"))
 
-          // Act
           Ok(acquire_lock(locks, "file:1", "worker_a"))
         }
 
@@ -872,12 +867,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should give the lock")
       }),
       it("acquire_lock rejects a held lock", fn() {
-        // Arrange
+        // Act
         let result = {
-          use locks <- result.try(new_string_table("doc_ops_lock_held"))
+          use locks <- result.try(create_string_table("doc_ops_lock_held"))
           use _ <- result.try(set(locks, "file:1", "worker_a"))
 
-          // Act
           Ok(acquire_lock(locks, "file:1", "worker_b"))
         }
 
@@ -888,28 +882,30 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should reject the second owner")
       }),
       it("acquire_lock describes a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use locks <- result.try(new_string_table("doc_ops_lock_deleted"))
+          use locks <- result.try(create_string_table("doc_ops_lock_deleted"))
           use _ <- result.try(delete_table(locks))
 
-          // Act
           Ok(acquire_lock(locks, "file:1", "worker_a"))
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(Error("Lock system error: TableNotFound")))
+        |> be_equal(
+          Ok(Error(
+            "Lock system error: the ETS table does not exist, or it was deleted",
+          )),
+        )
         |> or_fail_with("Should report the deleted table")
       }),
       it("take_job processes the job", fn() {
-        // Arrange
+        // Act
         let result = {
-          use jobs <- result.try(new_string_table("doc_ops_take_job"))
+          use jobs <- result.try(create_string_table("doc_ops_take_job"))
           use _ <- result.try(set(jobs, "job:123", "send_email"))
 
-          // Act
           Ok(take_job(jobs))
         }
 
@@ -920,11 +916,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should process the job")
       }),
       it("take_job finds no job", fn() {
-        // Arrange
+        // Act
         let result = {
-          use jobs <- result.try(new_string_table("doc_ops_take_job_missing"))
+          use jobs <- result.try(create_string_table("doc_ops_take_job_missing"))
 
-          // Act
           Ok(take_job(jobs))
         }
 
@@ -935,28 +930,28 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should find no job")
       }),
       it("take_job describes a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use jobs <- result.try(new_string_table("doc_ops_take_job_deleted"))
+          use jobs <- result.try(create_string_table("doc_ops_take_job_deleted"))
           use _ <- result.try(delete_table(jobs))
 
-          // Act
           Ok(take_job(jobs))
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok("Take failed: TableNotFound"))
+        |> be_equal(Ok(
+          "Take failed: the ETS table does not exist, or it was deleted",
+        ))
         |> or_fail_with("Should report the deleted table")
       }),
       it("claim_next_job claims the job", fn() {
-        // Arrange
+        // Act
         let result = {
-          use queue <- result.try(new_string_table("doc_ops_claim"))
+          use queue <- result.try(create_string_table("doc_ops_claim"))
           use _ <- result.try(set(queue, "next_job", "send_email"))
 
-          // Act
           Ok(claim_next_job(queue, "worker_1"))
         }
 
@@ -967,11 +962,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should claim the job")
       }),
       it("claim_next_job finds no job", fn() {
-        // Arrange
+        // Act
         let result = {
-          use queue <- result.try(new_string_table("doc_ops_claim_empty"))
+          use queue <- result.try(create_string_table("doc_ops_claim_empty"))
 
-          // Act
           Ok(claim_next_job(queue, "worker_1"))
         }
 
@@ -982,28 +976,28 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should find no job")
       }),
       it("claim_next_job describes a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use queue <- result.try(new_string_table("doc_ops_claim_deleted"))
+          use queue <- result.try(create_string_table("doc_ops_claim_deleted"))
           use _ <- result.try(delete_table(queue))
 
-          // Act
           Ok(claim_next_job(queue, "worker_1"))
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok("Queue error: TableNotFound"))
+        |> be_equal(Ok(
+          "Queue error: the ETS table does not exist, or it was deleted",
+        ))
         |> or_fail_with("Should report the deleted table")
       }),
       it("evict_entry returns the old value", fn() {
-        // Arrange
+        // Act
         let result = {
-          use cache <- result.try(new_string_table("doc_ops_evict"))
+          use cache <- result.try(create_string_table("doc_ops_evict"))
           use _ <- result.try(set(cache, "key", "old"))
 
-          // Act
           Ok(evict_entry(cache, "key"))
         }
 
@@ -1014,11 +1008,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return the old value")
       }),
       it("evict_entry rejects a missing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use cache <- result.try(new_string_table("doc_ops_evict_missing"))
+          use cache <- result.try(create_string_table("doc_ops_evict_missing"))
 
-          // Act
           Ok(evict_entry(cache, "key"))
         }
 
@@ -1029,28 +1022,30 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should reject the missing key")
       }),
       it("evict_entry describes a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use cache <- result.try(new_string_table("doc_ops_evict_deleted"))
+          use cache <- result.try(create_string_table("doc_ops_evict_deleted"))
           use _ <- result.try(delete_table(cache))
 
-          // Act
           Ok(evict_entry(cache, "key"))
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(Error("Cache error: TableNotFound")))
+        |> be_equal(
+          Ok(Error(
+            "Cache error: the ETS table does not exist, or it was deleted",
+          )),
+        )
         |> or_fail_with("Should report the deleted table")
       }),
       it("use_token returns the token data", fn() {
-        // Arrange
+        // Act
         let result = {
-          use tokens <- result.try(new_string_table("doc_ops_token"))
+          use tokens <- result.try(create_string_table("doc_ops_token"))
           use _ <- result.try(set(tokens, "t1", "reset:ada"))
 
-          // Act
           Ok(use_token(tokens, "t1"))
         }
 
@@ -1061,11 +1056,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return the token data")
       }),
       it("use_token rejects a used token", fn() {
-        // Arrange
+        // Act
         let result = {
-          use tokens <- result.try(new_string_table("doc_ops_token_used"))
+          use tokens <- result.try(create_string_table("doc_ops_token_used"))
 
-          // Act
           Ok(use_token(tokens, "t1"))
         }
 
@@ -1076,28 +1070,30 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should reject the token")
       }),
       it("use_token describes a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use tokens <- result.try(new_string_table("doc_ops_token_deleted"))
+          use tokens <- result.try(create_string_table("doc_ops_token_deleted"))
           use _ <- result.try(delete_table(tokens))
 
-          // Act
           Ok(use_token(tokens, "t1"))
         }
 
         // Assert
         result
         |> should
-        |> be_equal(Ok(Error("Token system error: TableNotFound")))
+        |> be_equal(
+          Ok(Error(
+            "Token system error: the ETS table does not exist, or it was deleted",
+          )),
+        )
         |> or_fail_with("Should report the deleted table")
       }),
       it("get_then_delete returns the value", fn() {
-        // Arrange
+        // Act
         let result = {
-          use cache <- result.try(new_string_table("doc_ops_get_delete"))
+          use cache <- result.try(create_string_table("doc_ops_get_delete"))
           use _ <- result.try(set(cache, "key", "value"))
 
-          // Act
           get_then_delete(cache, "key")
         }
 
@@ -1108,12 +1104,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return the value")
       }),
       it("take_value returns the value", fn() {
-        // Arrange
+        // Act
         let result = {
-          use cache <- result.try(new_string_table("doc_ops_take_value"))
+          use cache <- result.try(create_string_table("doc_ops_take_value"))
           use _ <- result.try(set(cache, "key", "value"))
 
-          // Act
           take_value(cache, "key")
         }
 
@@ -1124,11 +1119,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return the value")
       }),
       it("replace_value stores the new value", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_replace"))
+          use users <- result.try(create_string_table("doc_ops_replace"))
 
-          // Act
           replace_value(users)
         }
 
@@ -1139,11 +1133,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should store Bob")
       }),
       it("clear_cache leaves an empty table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use cache <- result.try(new_string_table("doc_ops_clear"))
+          use cache <- result.try(create_string_table("doc_ops_clear"))
 
-          // Act
           clear_cache(cache)
         }
 
@@ -1154,12 +1147,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should leave no objects")
       }),
       it("match_pairs returns the key and value of each object", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_match"))
+          use users <- result.try(create_string_table("doc_ops_match"))
           use _ <- result.try(set(users, "user:1", "Ada"))
 
-          // Act
           match_pairs(users)
         }
 
@@ -1170,13 +1162,12 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should bind the key and the value")
       }),
       it("match_alice returns only the objects with Alice", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_match_object"))
+          use users <- result.try(create_string_table("doc_ops_match_object"))
           use _ <- result.try(set(users, "user:1", "Alice"))
           use _ <- result.try(set(users, "user:2", "Bob"))
 
-          // Act
           match_alice(users)
         }
 
@@ -1191,12 +1182,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return only Alice")
       }),
       it("select_values returns each value", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_select"))
+          use users <- result.try(create_string_table("doc_ops_select"))
           use _ <- result.try(set(users, "user:1", "Ada"))
 
-          // Act
           select_values(users)
         }
 
@@ -1207,11 +1197,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return the value")
       }),
       it("save_and_load restores the saved value", fn() {
-        // Arrange
+        // Act
         let result = {
-          use users <- result.try(new_string_table("doc_ops_save_load"))
+          use users <- result.try(create_string_table("doc_ops_save_load"))
 
-          // Act
           save_and_load(users, "build/doc_ops_save_load.ets")
         }
 
@@ -1222,11 +1211,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should restore Alice")
       }),
       it("tags_of_post returns both tags", fn() {
-        // Arrange
+        // Act
         let result = {
           use tags <- result.try(bag_string_table("doc_ops_tags"))
 
-          // Act
           tags_of_post(tags)
         }
 
@@ -1237,12 +1225,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return both tags of the post")
       }),
       it("remove_tags returns the tags that it removed", fn() {
-        // Arrange
+        // Act
         let result = {
           use tags <- result.try(bag_string_table("doc_ops_remove"))
           use _ <- result.try(tags_of_post(tags))
 
-          // Act
           remove_tags(tags)
         }
 

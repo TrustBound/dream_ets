@@ -11,11 +11,11 @@
 //// ```gleam
 //// pub fn quick_start() -> Result(#(Int, String), EtsError) {
 ////   // Create a counter table
-////   use counter <- try(new_counter("doc_helpers_page_views"))
+////   use counter <- try(create_counter("doc_helpers_page_views"))
 ////   use count <- try(increment(counter, "homepage"))
 ////
 ////   // Create a string-to-string cache
-////   use cache <- try(new_string_table("doc_helpers_user_cache"))
+////   use cache <- try(create_string_table("doc_helpers_user_cache"))
 ////
 ////   Ok(#(count, get_table_name(cache)))
 //// }
@@ -33,8 +33,11 @@
 //// - Need specific configuration (concurrency, compression, etc.)
 //// - Fine-grained control over table behavior
 
-import dream_ets/config.{counter, create, key_string, new, value_string}
-import dream_ets/internal.{InvalidOperation, to_dynamic, update_counter}
+import dream_ets/config.{counter, create, new, set_string_key, set_string_value}
+import dream_ets/internal/native/bindings.{
+  type EtsFfiError, InvalidOperation, add_counter_value, to_dynamic,
+}
+import dream_ets/internal/native/errors.{ffi_error_to_ets_error}
 import dream_ets/operations.{get}
 import dream_ets/table
 
@@ -61,7 +64,7 @@ import dream_ets/table
 /// ```gleam
 /// pub fn count_page_views() -> Result(List(Int), EtsError) {
 ///   // Create counter
-///   use counter <- try(new_counter("doc_helpers_counter"))
+///   use counter <- try(create_counter("doc_helpers_counter"))
 ///
 ///   // Increment counters
 ///   use first <- try(increment(counter, "homepage"))
@@ -90,8 +93,8 @@ import dream_ets/table
 ///
 /// - `increment()` - Increment a counter value
 /// - `decrement()` - Decrement a counter value
-/// - `increment_by()` - Increment by a specific amount
-pub fn new_counter(
+/// - `add_to_counter()` - Increment by a specific amount
+pub fn create_counter(
   name: String,
 ) -> Result(table.Table(String, Int), table.EtsError) {
   new(name)
@@ -122,7 +125,7 @@ pub fn new_counter(
 /// ```gleam
 /// pub fn cache_user() -> Result(Option(String), EtsError) {
 ///   // Create cache
-///   use cache <- try(new_string_table("doc_helpers_cache"))
+///   use cache <- try(create_string_table("doc_helpers_cache"))
 ///
 ///   // Use it
 ///   use _ <- try(set(cache, "user:123", "Alice"))
@@ -138,8 +141,8 @@ pub fn new_counter(
 /// pub fn string_table_with_builder() -> Result(String, EtsError) {
 ///   use cache <- try(
 ///     new("doc_helpers_cache_builder")
-///     |> key_string()
-///     |> value_string()
+///     |> set_string_key()
+///     |> set_string_value()
 ///     |> create(),
 ///   )
 ///   Ok(get_table_name(cache))
@@ -157,12 +160,12 @@ pub fn new_counter(
 ///
 /// - `operations.set()` - Store values
 /// - `operations.get()` - Retrieve values
-pub fn new_string_table(
+pub fn create_string_table(
   name: String,
 ) -> Result(table.Table(String, String), table.EtsError) {
   new(name)
-  |> key_string()
-  |> value_string()
+  |> set_string_key()
+  |> set_string_value()
   |> create()
 }
 
@@ -203,7 +206,7 @@ pub fn new_string_table(
 ///
 /// ```gleam
 /// pub fn count_requests() -> Result(List(Int), EtsError) {
-///   use counter <- try(new_counter("doc_helpers_metrics"))
+///   use counter <- try(create_counter("doc_helpers_metrics"))
 ///
 ///   // The first increment creates the key with value 1
 ///   use first <- try(increment(counter, "requests"))
@@ -217,13 +220,13 @@ pub fn new_string_table(
 ///
 /// ## See Also
 ///
-/// - `increment_by()` - Increment by a specific amount
+/// - `add_to_counter()` - Increment by a specific amount
 /// - `decrement()` - Decrement by 1
 pub fn increment(
   table: table.Table(String, Int),
   key: String,
 ) -> Result(Int, table.EtsError) {
-  increment_by(table, key, 1)
+  add_to_counter(table, key, 1)
 }
 
 /// Atomically increment a counter value by a specific amount
@@ -256,14 +259,14 @@ pub fn increment(
 ///
 /// ```gleam
 /// pub fn add_points() -> Result(List(Int), EtsError) {
-///   use counter <- try(new_counter("doc_helpers_scores"))
+///   use counter <- try(create_counter("doc_helpers_scores"))
 ///
 ///   // Add 10 points
-///   use first <- try(increment_by(counter, "player1", 10))
-///   use second <- try(increment_by(counter, "player1", 10))
+///   use first <- try(add_to_counter(counter, "player1", 10))
+///   use second <- try(add_to_counter(counter, "player1", 10))
 ///
 ///   // A negative amount subtracts
-///   use third <- try(increment_by(counter, "player1", -5))
+///   use third <- try(add_to_counter(counter, "player1", -5))
 ///   Ok([first, second, third])
 /// }
 /// ```
@@ -277,8 +280,8 @@ pub fn increment(
 /// ## See Also
 ///
 /// - `increment()` - Increment by 1
-/// - `decrement_by()` - Decrement by a specific amount
-pub fn increment_by(
+/// - `remove_from_counter()` - Decrement by a specific amount
+pub fn add_to_counter(
   table: table.Table(String, Int),
   key: String,
   amount: Int,
@@ -286,21 +289,13 @@ pub fn increment_by(
   let encoded_key = table.encode_key(table, key)
   // A key that is not in the table starts at 0
   let default_object = to_dynamic(#(encoded_key, table.encode_value(table, 0)))
-  case
-    update_counter(
-      table.get_table_ref(table),
-      encoded_key,
-      amount,
-      default_object,
-    )
-  {
-    Ok(new_value) -> Ok(new_value)
-    Error(InvalidOperation(message)) ->
-      refused_update_error(table, key, message)
-    // The FFI of update_counter only returns InvalidOperation and
-    // TableNotFound
-    Error(_) -> Error(table.TableNotFound)
-  }
+  add_counter_value(
+    table.get_table_ref(table),
+    encoded_key,
+    amount,
+    default_object,
+  )
+  |> handle_counter_result(table, key)
 }
 
 /// Atomically decrement a counter value
@@ -332,7 +327,7 @@ pub fn increment_by(
 ///
 /// ```gleam
 /// pub fn use_widgets() -> Result(List(Int), EtsError) {
-///   use counter <- try(new_counter("doc_helpers_inventory"))
+///   use counter <- try(create_counter("doc_helpers_inventory"))
 ///
 ///   // Set the initial value
 ///   use _ <- try(set(counter, "widgets", 100))
@@ -352,13 +347,13 @@ pub fn increment_by(
 ///
 /// ## See Also
 ///
-/// - `decrement_by()` - Decrement by a specific amount
+/// - `remove_from_counter()` - Decrement by a specific amount
 /// - `increment()` - Increment by 1
 pub fn decrement(
   table: table.Table(String, Int),
   key: String,
 ) -> Result(Int, table.EtsError) {
-  decrement_by(table, key, 1)
+  remove_from_counter(table, key, 1)
 }
 
 /// Atomically decrement a counter value by a specific amount
@@ -391,14 +386,14 @@ pub fn decrement(
 ///
 /// ```gleam
 /// pub fn deduct_api_calls() -> Result(List(Int), EtsError) {
-///   use counter <- try(new_counter("doc_helpers_quota"))
+///   use counter <- try(create_counter("doc_helpers_quota"))
 ///
 ///   // Set the initial quota
 ///   use _ <- try(set(counter, "api_calls", 1000))
 ///
 ///   // Deduct a batch of API calls
-///   use first <- try(decrement_by(counter, "api_calls", 100))
-///   use second <- try(decrement_by(counter, "api_calls", 50))
+///   use first <- try(remove_from_counter(counter, "api_calls", 100))
+///   use second <- try(remove_from_counter(counter, "api_calls", 50))
 ///   Ok([first, second])
 /// }
 /// ```
@@ -412,20 +407,20 @@ pub fn decrement(
 /// ## See Also
 ///
 /// - `decrement()` - Decrement by 1
-/// - `increment_by()` - Increment by a specific amount
-pub fn decrement_by(
+/// - `add_to_counter()` - Increment by a specific amount
+pub fn remove_from_counter(
   table: table.Table(String, Int),
   key: String,
   amount: Int,
 ) -> Result(Int, table.EtsError) {
-  increment_by(table, key, 0 - amount)
+  add_to_counter(table, key, 0 - amount)
 }
 
 // ETS refused the update. When the stored value does not decode as an Int
 // (or the key has several values), `get` gives the error that says so.
 // Otherwise ETS refused the write itself, for example on a protected table
 // of another process.
-fn refused_update_error(
+fn handle_refused_update(
   table: table.Table(String, Int),
   key: String,
   message: String,
@@ -433,5 +428,18 @@ fn refused_update_error(
   case get(table, key) {
     Ok(_) -> Error(table.OperationFailed(message))
     Error(error) -> Error(error)
+  }
+}
+
+fn handle_counter_result(
+  result: Result(Int, EtsFfiError),
+  table: table.Table(String, Int),
+  key: String,
+) -> Result(Int, table.EtsError) {
+  case result {
+    Ok(new_value) -> Ok(new_value)
+    Error(InvalidOperation(message)) ->
+      handle_refused_update(table, key, message)
+    Error(other) -> Error(ffi_error_to_ets_error(other))
   }
 }

@@ -1,7 +1,7 @@
 //// Bag tables, for the tests of keys that have more than one value.
 
 import dream_ets/config.{
-  create, key_string, new, table_type, table_type_bag, value_string,
+  create, new, set_string_key, set_string_value, set_table_type, table_type_bag,
 }
 import dream_ets/operations.{set}
 import dream_ets/table.{type EtsError, type Table}
@@ -12,9 +12,9 @@ pub fn bag_string_table(
   name: String,
 ) -> Result(Table(String, String), EtsError) {
   new(name)
-  |> key_string()
-  |> value_string()
-  |> table_type(table_type_bag())
+  |> set_string_key()
+  |> set_string_value()
+  |> set_table_type(table_type_bag())
   |> create()
 }
 

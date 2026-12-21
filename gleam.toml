@@ -1,5 +1,5 @@
 name = "dream_ets"
-version = "3.1.0"
+version = "4.0.0"
 description = "Type-safe ETS tables for Gleam. Every call returns a Result."
 licences = ["MIT"]
 repository = { type = "github", user = "TrustBound", repo = "dream_ets" }
@@ -19,7 +19,7 @@ pages = [
 ]
 
 [dependencies]
-dream_errors = { git = "https://github.com/TrustBound/dream_errors.git", ref = "266ccad6bd91d1bf12e14d8d2bf86d569c70db75" }
+dream_errors = ">= 2.0.0 and < 3.0.0"
 gleam_erlang = ">= 1.0.0 and < 2.0.0"
 gleam_stdlib = ">= 1.0.0 and < 2.0.0"
 
@@ -28,6 +28,8 @@ dream_test = ">= 3.0.0 and < 4.0.0"
 # The snippets store custom types as JSON.
 gleam_json = ">= 3.0.1 and < 4.0.0"
 dream_snippets = ">= 1.0.0 and < 2.0.0"
+dream_quality = "1.0.0"
+dream_standards = "1.0.0"
 
 [tools.dream_snippets]
 # Changelog sections and release notes before this version are history. They are not checked.

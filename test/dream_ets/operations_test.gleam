@@ -7,19 +7,19 @@
 //// return `DecodeError`.
 
 import dream_ets/config.{
-  type TableType, access, access_private, key, key_string, new, table_type_bag,
-  table_type_duplicate_bag, table_type_ordered_set, table_type_set, value,
-  value_string,
+  type TableType, access, access_private, key, new, set_string_key,
+  set_string_value, set_table_type, table_type_bag, table_type_duplicate_bag,
+  table_type_ordered_set, table_type_set, value,
 }
 import dream_ets/encoders.{
   bool_decoder, bool_encoder, float_decoder, float_encoder, int_decoder,
   int_encoder, string_encoder,
 }
-import dream_ets/helpers.{new_string_table}
+import dream_ets/helpers.{create_string_table}
 import dream_ets/operations.{
-  delete, delete_all_objects, delete_table, get, get_all, insert_new, keys,
-  load_from_file, match, match_object, member, save_to_file, select, set, size,
-  take, take_all, to_list, update_element, values,
+  add_if_absent, delete, delete_all_objects, delete_table, get, get_all,
+  get_pairs, keys, load_from_file, match, match_object, member,
+  remove_all_values, save_to_file, select, set, set_element, size, take, values,
 }
 import dream_ets/table.{
   type EtsError, type Table, DecodeError, OperationFailed, TableNotFound,
@@ -34,7 +34,7 @@ import fixtures/key_only_file.{write}
 import fixtures/other_process.{run}
 import gleam/dynamic.{array, list}
 import gleam/dynamic/decode.{type Decoder, failure, int, map, success, then}
-import gleam/erlang/atom.{to_dynamic}
+import gleam/erlang/atom.{type Atom, to_dynamic}
 import gleam/option.{None, Some}
 import gleam/result
 import gleam/string.{uppercase}
@@ -43,11 +43,10 @@ pub fn tests() -> TestSuite {
   describe("dream_ets/operations", [
     group("set", [
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_set"))
 
-          // Act
           set(deleted, "key", "value")
         }
 
@@ -58,7 +57,7 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("set on a deleted table should return TableNotFound")
       }),
       it("replaces the value in a set table", fn() {
-        // Arrange
+        // Act
         let result = {
           use users <- result.try(typed_string_table(
             "ops_set_type_set",
@@ -68,7 +67,6 @@ pub fn tests() -> TestSuite {
           use _ <- result.try(set(users, "user:1", "Bob"))
           use _ <- result.try(set(users, "user:1", "Bob"))
 
-          // Act
           get_all(users, "user:1")
         }
 
@@ -79,7 +77,7 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should keep the last value")
       }),
       it("replaces the value in an ordered_set table", fn() {
-        // Arrange
+        // Act
         let result = {
           use users <- result.try(typed_string_table(
             "ops_set_type_ordered",
@@ -89,7 +87,6 @@ pub fn tests() -> TestSuite {
           use _ <- result.try(set(users, "user:1", "Bob"))
           use _ <- result.try(set(users, "user:1", "Bob"))
 
-          // Act
           get_all(users, "user:1")
         }
 
@@ -100,7 +97,7 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should keep the last value")
       }),
       it("adds a different value in a bag table", fn() {
-        // Arrange
+        // Act
         let result = {
           use users <- result.try(typed_string_table(
             "ops_set_type_bag",
@@ -110,7 +107,6 @@ pub fn tests() -> TestSuite {
           use _ <- result.try(set(users, "user:1", "Bob"))
           use _ <- result.try(set(users, "user:1", "Bob"))
 
-          // Act
           get_all(users, "user:1")
         }
 
@@ -121,7 +117,7 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should keep each different value once")
       }),
       it("adds every value in a duplicate_bag table", fn() {
-        // Arrange
+        // Act
         let result = {
           use users <- result.try(typed_string_table(
             "ops_set_type_dup_bag",
@@ -131,7 +127,6 @@ pub fn tests() -> TestSuite {
           use _ <- result.try(set(users, "user:1", "Bob"))
           use _ <- result.try(set(users, "user:1", "Bob"))
 
-          // Act
           get_all(users, "user:1")
         }
 
@@ -142,11 +137,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should keep every value")
       }),
       it("returns Ok for a new key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_set_new"))
+          use strings <- result.try(create_string_table("ops_set_new"))
 
-          // Act
           set(strings, "key1", "value1")
         }
 
@@ -157,12 +151,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should set the value")
       }),
       it("replaces the value of an existing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_set_update"))
+          use strings <- result.try(create_string_table("ops_set_update"))
           use _ <- result.try(set(strings, "key1", "original"))
 
-          // Act
           use _ <- result.try(set(strings, "key1", "updated"))
           get(strings, "key1")
         }
@@ -176,10 +169,10 @@ pub fn tests() -> TestSuite {
     ]),
     group("get", [
       it("returns a value that another process set in a public table", fn() {
-        // Arrange
+        // Act
         let result = {
           use strings <- result.try(
-            new_string_table("concurrency_public")
+            create_string_table("concurrency_public")
             |> result.replace_error("create failed"),
           )
           use set_result <- result.try(
@@ -187,7 +180,6 @@ pub fn tests() -> TestSuite {
           )
           use _ <- result.try(set_result |> result.replace_error("set failed"))
 
-          // Act
           get(strings, "from")
           |> result.replace_error("get failed")
         }
@@ -199,11 +191,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should read the value that the child process set")
       }),
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_get"))
 
-          // Act
           get(deleted, "key")
         }
 
@@ -214,11 +205,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("get on a deleted table should return TableNotFound")
       }),
       it("returns None for a missing key in an empty table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("errors_get"))
+          use strings <- result.try(create_string_table("errors_get"))
 
-          // Act
           get(strings, "nonexistent")
         }
 
@@ -229,12 +219,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return None")
       }),
       it("returns the value of an existing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_get_existing"))
+          use strings <- result.try(create_string_table("ops_get_existing"))
           use _ <- result.try(set(strings, "key1", "value1"))
 
-          // Act
           get(strings, "key1")
         }
 
@@ -245,12 +234,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return the value")
       }),
       it("returns None for a missing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_get_missing"))
+          use strings <- result.try(create_string_table("ops_get_missing"))
           use _ <- result.try(set(strings, "key1", "value1"))
 
-          // Act
           get(strings, "nonexistent")
         }
 
@@ -264,7 +252,7 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("types_int_value")
-          |> key_string()
+          |> set_string_key()
           |> value(int_encoder, int_decoder())
 
         // Act
@@ -284,9 +272,9 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("types_bag_get")
-          |> key_string()
-          |> value_string()
-          |> config.table_type(table_type_bag())
+          |> set_string_key()
+          |> set_string_value()
+          |> set_table_type(table_type_bag())
 
         // Act
         let result = {
@@ -308,14 +296,15 @@ pub fn tests() -> TestSuite {
         write("types_key_only_get", "key", filename)
         let config_value =
           new("types_key_only_get")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
+
+        // Act
         let result = {
           use strings <- result.try(config.create(config_value))
           use _ <- result.try(delete_table(strings))
           use _ <- result.try(load_from_file(filename))
 
-          // Act
           get(strings, "key")
         }
 
@@ -328,16 +317,18 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should fail to read the value of the object")
       }),
       it("returns DecodeError for a value that does not decode", fn() {
-        // Arrange: the value decoder reads only values below 10
+        // Arrange
+        // The value decoder reads only values below 10
         let config_value =
           new("types_value_bad_get")
-          |> key_string()
+          |> set_string_key()
           |> value(int_encoder, small_int_decoder())
+
+        // Act
         let result = {
           use numbers <- result.try(config.create(config_value))
           use _ <- result.try(set(numbers, "key", 10))
 
-          // Act
           get(numbers, "key")
         }
 
@@ -352,11 +343,10 @@ pub fn tests() -> TestSuite {
     ]),
     group("delete", [
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_delete"))
 
-          // Act
           delete(deleted, "key")
         }
 
@@ -367,11 +357,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("delete on a deleted table should return TableNotFound")
       }),
       it("returns Ok for a missing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("errors_delete"))
+          use strings <- result.try(create_string_table("errors_delete"))
 
-          // Act
           delete(strings, "nonexistent")
         }
 
@@ -382,12 +371,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should succeed for a missing key")
       }),
       it("removes an existing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_delete"))
+          use strings <- result.try(create_string_table("ops_delete"))
           use _ <- result.try(set(strings, "key1", "value1"))
 
-          // Act
           use _ <- result.try(delete(strings, "key1"))
           get(strings, "key1")
         }
@@ -401,11 +389,10 @@ pub fn tests() -> TestSuite {
     ]),
     group("member", [
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_member"))
 
-          // Act
           member(deleted, "key")
         }
 
@@ -416,12 +403,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("member on a deleted table should return TableNotFound")
       }),
       it("returns True for an existing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_member_true"))
+          use strings <- result.try(create_string_table("ops_member_true"))
           use _ <- result.try(set(strings, "key1", "value1"))
 
-          // Act
           member(strings, "key1")
         }
 
@@ -432,11 +418,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should find the key")
       }),
       it("returns False for a missing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_member_false"))
+          use strings <- result.try(create_string_table("ops_member_false"))
 
-          // Act
           member(strings, "nonexistent")
         }
 
@@ -449,11 +434,10 @@ pub fn tests() -> TestSuite {
     ]),
     group("delete_table", [
       it("returns TableNotFound when the table is already deleted", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_delete_table"))
 
-          // Act
           delete_table(deleted)
         }
 
@@ -466,11 +450,10 @@ pub fn tests() -> TestSuite {
         )
       }),
       it("returns Ok for an existing table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_drop"))
+          use strings <- result.try(create_string_table("ops_drop"))
 
-          // Act
           delete_table(strings)
         }
 
@@ -481,12 +464,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should delete the table")
       }),
       it("removes the table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_drop_gone"))
+          use strings <- result.try(create_string_table("ops_drop_gone"))
           use _ <- result.try(set(strings, "key1", "value1"))
 
-          // Act
           use _ <- result.try(delete_table(strings))
           get(strings, "key1")
         }
@@ -500,11 +482,10 @@ pub fn tests() -> TestSuite {
     ]),
     group("size", [
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_size"))
 
-          // Act
           size(deleted)
         }
 
@@ -515,14 +496,13 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("size on a deleted table should return TableNotFound")
       }),
       it("returns the number of objects", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_size"))
+          use strings <- result.try(create_string_table("ops_size"))
           use _ <- result.try(set(strings, "a", "1"))
           use _ <- result.try(set(strings, "b", "2"))
           use _ <- result.try(set(strings, "c", "3"))
 
-          // Act
           size(strings)
         }
 
@@ -533,11 +513,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should count three objects")
       }),
       it("returns 0 for an empty table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_size_empty"))
+          use strings <- result.try(create_string_table("ops_size_empty"))
 
-          // Act
           size(strings)
         }
 
@@ -548,11 +527,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should count no objects")
       }),
       it("counts each value of a bag key", fn() {
-        // Arrange
+        // Act
         let result = {
           use bag <- result.try(two_values("ops_size_bag"))
 
-          // Act
           size(bag)
         }
 
@@ -563,7 +541,7 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should count two objects under one key")
       }),
       it("counts each copy in a duplicate_bag table", fn() {
-        // Arrange
+        // Act
         let result = {
           use bag <- result.try(typed_string_table(
             "ops_size_dup_bag",
@@ -572,7 +550,6 @@ pub fn tests() -> TestSuite {
           use _ <- result.try(set(bag, "key", "same"))
           use _ <- result.try(set(bag, "key", "same"))
 
-          // Act
           size(bag)
         }
 
@@ -585,11 +562,10 @@ pub fn tests() -> TestSuite {
     ]),
     group("keys", [
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_keys"))
 
-          // Act
           keys(deleted)
         }
 
@@ -603,16 +579,17 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("ops_keys")
-          |> key_string()
-          |> value_string()
-          |> config.table_type(table_type_ordered_set())
+          |> set_string_key()
+          |> set_string_value()
+          |> set_table_type(table_type_ordered_set())
+
+        // Act
         let result = {
           use strings <- result.try(config.create(config_value))
           use _ <- result.try(set(strings, "a", "1"))
           use _ <- result.try(set(strings, "b", "2"))
           use _ <- result.try(set(strings, "c", "3"))
 
-          // Act
           keys(strings)
         }
 
@@ -623,11 +600,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return the keys in ascending order")
       }),
       it("returns an empty list for an empty table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_keys_empty"))
+          use strings <- result.try(create_string_table("ops_keys_empty"))
 
-          // Act
           keys(strings)
         }
 
@@ -642,8 +618,8 @@ pub fn tests() -> TestSuite {
         let config_value =
           new("types_keys")
           |> key(int_encoder, int_decoder())
-          |> value_string()
-          |> config.table_type(table_type_ordered_set())
+          |> set_string_value()
+          |> set_table_type(table_type_ordered_set())
 
         // Act
         let result = {
@@ -664,7 +640,7 @@ pub fn tests() -> TestSuite {
         let config_value =
           new("types_keys_first_bad")
           |> key(int_encoder, small_int_decoder())
-          |> value_string()
+          |> set_string_value()
 
         // Act
         let result = {
@@ -681,14 +657,34 @@ pub fn tests() -> TestSuite {
         )
         |> or_fail_with("Should fail to decode the first key")
       }),
+      it("reports a table deleted between the first and next key", fn() {
+        // Arrange
+        let config_value =
+          new("deleted_during_walk")
+          |> key(string_encoder, map(decode.string, delete_during_walk))
+          |> set_string_value()
+
+        // Act
+        let result = {
+          use strings <- result.try(config.create(config_value))
+          use _ <- result.try(set(strings, "first", "value"))
+          keys(strings)
+        }
+
+        // Assert
+        result
+        |> should
+        |> be_equal(Error(TableNotFound))
+        |> or_fail_with("The traversal should report the deletion")
+      }),
       it("returns DecodeError when a later key does not decode", fn() {
         // Arrange: the key decoder reads only keys below 10. In an
         // ordered_set the key 1 comes before the key 10.
         let config_value =
           new("types_keys_later_bad")
           |> key(int_encoder, small_int_decoder())
-          |> value_string()
-          |> config.table_type(table_type_ordered_set())
+          |> set_string_value()
+          |> set_table_type(table_type_ordered_set())
 
         // Act
         let result = {
@@ -709,11 +705,10 @@ pub fn tests() -> TestSuite {
     ]),
     group("values", [
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_values"))
 
-          // Act
           values(deleted)
         }
 
@@ -727,15 +722,16 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("ops_values")
-          |> key_string()
-          |> value_string()
-          |> config.table_type(table_type_ordered_set())
+          |> set_string_key()
+          |> set_string_value()
+          |> set_table_type(table_type_ordered_set())
+
+        // Act
         let result = {
           use strings <- result.try(config.create(config_value))
           use _ <- result.try(set(strings, "a", "1"))
           use _ <- result.try(set(strings, "b", "2"))
 
-          // Act
           values(strings)
         }
 
@@ -751,7 +747,7 @@ pub fn tests() -> TestSuite {
           new("types_values")
           |> key(int_encoder, int_decoder())
           |> value(float_encoder, float_decoder())
-          |> config.table_type(table_type_ordered_set())
+          |> set_table_type(table_type_ordered_set())
 
         // Act
         let result = {
@@ -775,7 +771,7 @@ pub fn tests() -> TestSuite {
         let config_value =
           new("types_values_missing")
           |> key(string_encoder, map(decode.string, uppercase))
-          |> value_string()
+          |> set_string_value()
 
         // Act
         let result = {
@@ -797,12 +793,11 @@ pub fn tests() -> TestSuite {
     ]),
     group("to_list", [
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_to_list"))
 
-          // Act
-          to_list(deleted)
+          get_pairs(deleted)
         }
 
         // Assert
@@ -817,16 +812,17 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("ops_to_list")
-          |> key_string()
-          |> value_string()
-          |> config.table_type(table_type_ordered_set())
+          |> set_string_key()
+          |> set_string_value()
+          |> set_table_type(table_type_ordered_set())
+
+        // Act
         let result = {
           use strings <- result.try(config.create(config_value))
           use _ <- result.try(set(strings, "a", "1"))
           use _ <- result.try(set(strings, "b", "2"))
 
-          // Act
-          to_list(strings)
+          get_pairs(strings)
         }
 
         // Assert
@@ -839,16 +835,16 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("types_pairs")
-          |> key_string()
+          |> set_string_key()
           |> value(bool_encoder, bool_decoder())
-          |> config.table_type(table_type_ordered_set())
+          |> set_table_type(table_type_ordered_set())
 
         // Act
         let result = {
           use flags <- result.try(config.create(config_value))
           use _ <- result.try(set(flags, "a", True))
           use _ <- result.try(set(flags, "b", False))
-          to_list(flags)
+          get_pairs(flags)
         }
 
         // Assert
@@ -863,13 +859,13 @@ pub fn tests() -> TestSuite {
         let config_value =
           new("types_to_list_missing")
           |> key(string_encoder, map(decode.string, uppercase))
-          |> value_string()
+          |> set_string_value()
 
         // Act
         let result = {
           use strings <- result.try(config.create(config_value))
           use _ <- result.try(set(strings, "a", "value"))
-          to_list(strings)
+          get_pairs(strings)
         }
 
         // Assert
@@ -885,12 +881,11 @@ pub fn tests() -> TestSuite {
     ]),
     group("insert_new", [
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_insert_new"))
 
-          // Act
-          insert_new(deleted, "key", "value")
+          add_if_absent(deleted, "key", "value")
         }
 
         // Assert
@@ -902,12 +897,11 @@ pub fn tests() -> TestSuite {
         )
       }),
       it("returns True for a new key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_insert_new"))
+          use strings <- result.try(create_string_table("ops_insert_new"))
 
-          // Act
-          insert_new(strings, "key1", "value1")
+          add_if_absent(strings, "key1", "value1")
         }
 
         // Assert
@@ -917,13 +911,12 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should insert the new key")
       }),
       it("returns False for an existing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_insert_existing"))
+          use strings <- result.try(create_string_table("ops_insert_existing"))
           use _ <- result.try(set(strings, "key1", "value1"))
 
-          // Act
-          insert_new(strings, "key1", "value2")
+          add_if_absent(strings, "key1", "value2")
         }
 
         // Assert
@@ -933,13 +926,12 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should not insert an existing key")
       }),
       it("keeps the value of an existing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_insert_keep"))
+          use strings <- result.try(create_string_table("ops_insert_keep"))
           use _ <- result.try(set(strings, "key1", "value1"))
 
-          // Act
-          use _ <- result.try(insert_new(strings, "key1", "value2"))
+          use _ <- result.try(add_if_absent(strings, "key1", "value2"))
           get(strings, "key1")
         }
 
@@ -952,11 +944,10 @@ pub fn tests() -> TestSuite {
     ]),
     group("take", [
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_take"))
 
-          // Act
           take(deleted, "key")
         }
 
@@ -967,12 +958,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("take on a deleted table should return TableNotFound")
       }),
       it("returns the value of an existing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_take_value"))
+          use strings <- result.try(create_string_table("ops_take_value"))
           use _ <- result.try(set(strings, "key1", "value1"))
 
-          // Act
           take(strings, "key1")
         }
 
@@ -983,12 +973,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return the value")
       }),
       it("removes the key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_take_removes"))
+          use strings <- result.try(create_string_table("ops_take_removes"))
           use _ <- result.try(set(strings, "key1", "value1"))
 
-          // Act
           use _ <- result.try(take(strings, "key1"))
           member(strings, "key1")
         }
@@ -1000,11 +989,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should remove the key")
       }),
       it("returns None for a missing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_take_missing"))
+          use strings <- result.try(create_string_table("ops_take_missing"))
 
-          // Act
           take(strings, "nonexistent")
         }
 
@@ -1018,9 +1006,9 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("types_bag_take")
-          |> key_string()
-          |> value_string()
-          |> config.table_type(table_type_bag())
+          |> set_string_key()
+          |> set_string_value()
+          |> set_table_type(table_type_bag())
 
         // Act
         let result = {
@@ -1034,7 +1022,7 @@ pub fn tests() -> TestSuite {
         result
         |> should
         |> be_equal(
-          Error(OperationFailed("the key has 2 values, use take_all")),
+          Error(OperationFailed("the key has 2 values, use remove_all_values")),
         )
         |> or_fail_with("Should name take_all for a key with two values")
       }),
@@ -1044,14 +1032,15 @@ pub fn tests() -> TestSuite {
         write("types_key_only_take", "key", filename)
         let config_value =
           new("types_key_only_take")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
+
+        // Act
         let result = {
           use strings <- result.try(config.create(config_value))
           use _ <- result.try(delete_table(strings))
           use _ <- result.try(load_from_file(filename))
 
-          // Act
           take(strings, "key")
         }
 
@@ -1066,11 +1055,10 @@ pub fn tests() -> TestSuite {
     ]),
     group("get_all", [
       it("returns both values of a bag key", fn() {
-        // Arrange
+        // Act
         let result = {
           use bag <- result.try(two_values("get_all_bag"))
 
-          // Act
           get_all(bag, "key")
         }
 
@@ -1081,11 +1069,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return both values of the key")
       }),
       it("returns an empty list for a key that is not in the table", fn() {
-        // Arrange
+        // Act
         let result = {
           use bag <- result.try(bag_string_table("get_all_missing"))
 
-          // Act
           get_all(bag, "missing")
         }
 
@@ -1096,12 +1083,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return no values")
       }),
       it("returns the one value of a key in a set table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("get_all_set"))
+          use strings <- result.try(create_string_table("get_all_set"))
           use _ <- result.try(set(strings, "key", "value"))
 
-          // Act
           get_all(strings, "key")
         }
 
@@ -1112,11 +1098,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return the one value")
       }),
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_get_all"))
 
-          // Act
           get_all(deleted, "key")
         }
 
@@ -1134,14 +1119,15 @@ pub fn tests() -> TestSuite {
         write("types_key_only_get_all", "key", filename)
         let config_value =
           new("types_key_only_get_all")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
+
+        // Act
         let result = {
           use strings <- result.try(config.create(config_value))
           use _ <- result.try(delete_table(strings))
           use _ <- result.try(load_from_file(filename))
 
-          // Act
           get_all(strings, "key")
         }
 
@@ -1154,14 +1140,13 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should fail to read the value of the object")
       }),
       it("returns OperationFailed for a private table of another process", fn() {
-        // Arrange
+        // Act
         let result = {
           use private <- result.try(
             private_string_table("refused_get_all")
             |> result.replace_error("create failed"),
           )
 
-          // Act
           run(fn() { get_all(private, "key") })
         }
 
@@ -1176,12 +1161,11 @@ pub fn tests() -> TestSuite {
     ]),
     group("take_all", [
       it("returns both values of a bag key", fn() {
-        // Arrange
+        // Act
         let result = {
           use bag <- result.try(two_values("take_all_bag"))
 
-          // Act
-          take_all(bag, "key")
+          remove_all_values(bag, "key")
         }
 
         // Assert
@@ -1191,12 +1175,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return both values of the key")
       }),
       it("removes the values of the key", fn() {
-        // Arrange
+        // Act
         let result = {
           use bag <- result.try(two_values("take_all_removes"))
 
-          // Act
-          use _ <- result.try(take_all(bag, "key"))
+          use _ <- result.try(remove_all_values(bag, "key"))
           get_all(bag, "key")
         }
 
@@ -1207,12 +1190,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should leave no value under the key")
       }),
       it("returns an empty list for a key that is not in the table", fn() {
-        // Arrange
+        // Act
         let result = {
           use bag <- result.try(bag_string_table("take_all_missing"))
 
-          // Act
-          take_all(bag, "missing")
+          remove_all_values(bag, "missing")
         }
 
         // Assert
@@ -1222,12 +1204,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return no values")
       }),
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_take_all"))
 
-          // Act
-          take_all(deleted, "key")
+          remove_all_values(deleted, "key")
         }
 
         // Assert
@@ -1244,15 +1225,16 @@ pub fn tests() -> TestSuite {
         write("types_key_only_take_all", "key", filename)
         let config_value =
           new("types_key_only_take_all")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
+
+        // Act
         let result = {
           use strings <- result.try(config.create(config_value))
           use _ <- result.try(delete_table(strings))
           use _ <- result.try(load_from_file(filename))
 
-          // Act
-          take_all(strings, "key")
+          remove_all_values(strings, "key")
         }
 
         // Assert
@@ -1266,15 +1248,14 @@ pub fn tests() -> TestSuite {
       it(
         "returns OperationFailed for a protected table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use protected <- result.try(
               protected_string_table("refused_take_all")
               |> result.replace_error("create failed"),
             )
 
-            // Act
-            run(fn() { take_all(protected, "key") })
+            run(fn() { remove_all_values(protected, "key") })
           }
 
           // Assert
@@ -1289,11 +1270,10 @@ pub fn tests() -> TestSuite {
     ]),
     group("bag tables", [
       it("take keeps the values of a key with two values", fn() {
-        // Arrange
+        // Act
         let result = {
           use bag <- result.try(two_values("bag_take_keeps"))
 
-          // Act
           let _ = take(bag, "key")
           get_all(bag, "key")
         }
@@ -1305,11 +1285,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("take should leave both values in the table")
       }),
       it("values returns every value of a key", fn() {
-        // Arrange
+        // Act
         let result = {
           use bag <- result.try(two_values("bag_values"))
 
-          // Act
           values(bag)
         }
 
@@ -1320,12 +1299,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("values should return both values of the key")
       }),
       it("to_list returns a pair for every value of a key", fn() {
-        // Arrange
+        // Act
         let result = {
           use bag <- result.try(two_values("bag_to_list"))
 
-          // Act
-          to_list(bag)
+          get_pairs(bag)
         }
 
         // Assert
@@ -1340,14 +1318,16 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("advanced_update_result")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
+
+        // Act
         let result = {
           use strings <- result.try(config.create(config_value))
           use _ <- result.try(set(strings, "key", "original"))
 
           // Act: position 2 is the value in the {key, value} object
-          update_element(strings, "key", 2, dynamic.string("new"))
+          set_element(strings, "key", 2, dynamic.string("new"))
         }
 
         // Assert
@@ -1360,14 +1340,15 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("advanced_update_value")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
+
+        // Act
         let result = {
           use strings <- result.try(config.create(config_value))
           use _ <- result.try(set(strings, "key", "original"))
 
-          // Act
-          use _ <- result.try(update_element(
+          use _ <- result.try(set_element(
             strings,
             "key",
             2,
@@ -1383,12 +1364,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should store the new value")
       }),
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_update"))
 
-          // Act
-          update_element(deleted, "key", 2, dynamic.string("value"))
+          set_element(deleted, "key", 2, dynamic.string("value"))
         }
 
         // Assert
@@ -1400,12 +1380,11 @@ pub fn tests() -> TestSuite {
         )
       }),
       it("returns False for a missing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("errors_update"))
+          use strings <- result.try(create_string_table("errors_update"))
 
-          // Act
-          update_element(strings, "nonexistent", 2, dynamic.string("value"))
+          set_element(strings, "nonexistent", 2, dynamic.string("value"))
         }
 
         // Assert
@@ -1417,11 +1396,10 @@ pub fn tests() -> TestSuite {
     ]),
     group("delete_all_objects", [
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_delete_all"))
 
-          // Act
           delete_all_objects(deleted)
         }
 
@@ -1434,13 +1412,12 @@ pub fn tests() -> TestSuite {
         )
       }),
       it("removes every object", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("ops_delete_all"))
+          use strings <- result.try(create_string_table("ops_delete_all"))
           use _ <- result.try(set(strings, "a", "1"))
           use _ <- result.try(set(strings, "b", "2"))
 
-          // Act
           use _ <- result.try(delete_all_objects(strings))
           size(strings)
         }
@@ -1457,20 +1434,21 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("advanced_match")
-          |> key_string()
-          |> value_string()
-          |> config.table_type(table_type_ordered_set())
+          |> set_string_key()
+          |> set_string_value()
+          |> set_table_type(table_type_ordered_set())
         let pattern =
           array([
             to_dynamic(atom.create("$1")),
             to_dynamic(atom.create("$2")),
           ])
+
+        // Act
         let result = {
           use strings <- result.try(config.create(config_value))
           use _ <- result.try(set(strings, "key1", "value1"))
           use _ <- result.try(set(strings, "key2", "value2"))
 
-          // Act
           match(strings, pattern)
         }
 
@@ -1486,11 +1464,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return the key and value of each object")
       }),
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_match"))
 
-          // Act
           match(deleted, array([dynamic.string("$1"), dynamic.string("$2")]))
         }
 
@@ -1506,20 +1483,21 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("advanced_match_object")
-          |> key_string()
-          |> value_string()
-          |> config.table_type(table_type_ordered_set())
+          |> set_string_key()
+          |> set_string_value()
+          |> set_table_type(table_type_ordered_set())
         let pattern =
           array([
             to_dynamic(atom.create("_")),
             dynamic.string("value2"),
           ])
+
+        // Act
         let result = {
           use strings <- result.try(config.create(config_value))
           use _ <- result.try(set(strings, "key1", "value1"))
           use _ <- result.try(set(strings, "key2", "value2"))
 
-          // Act
           match_object(strings, pattern)
         }
 
@@ -1532,11 +1510,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return only the object with value2")
       }),
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_match_object"))
 
-          // Act
           match_object(
             deleted,
             array([dynamic.string("$1"), dynamic.string("$2")]),
@@ -1557,9 +1534,9 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("advanced_select")
-          |> key_string()
-          |> value_string()
-          |> config.table_type(table_type_ordered_set())
+          |> set_string_key()
+          |> set_string_value()
+          |> set_table_type(table_type_ordered_set())
         let match_spec =
           list([
             array([
@@ -1571,12 +1548,13 @@ pub fn tests() -> TestSuite {
               list([to_dynamic(atom.create("$2"))]),
             ]),
           ])
+
+        // Act
         let result = {
           use strings <- result.try(config.create(config_value))
           use _ <- result.try(set(strings, "key1", "value1"))
           use _ <- result.try(set(strings, "key2", "value2"))
 
-          // Act
           select(strings, match_spec)
         }
 
@@ -1587,11 +1565,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should return the value of each object")
       }),
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_select"))
 
-          // Act
           select(deleted, list([]))
         }
 
@@ -1604,11 +1581,10 @@ pub fn tests() -> TestSuite {
     ]),
     group("save_to_file", [
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_string_table("deleted_save"))
 
-          // Act
           save_to_file(deleted, "/tmp/dream_ets_deleted_table.ets")
         }
 
@@ -1621,11 +1597,10 @@ pub fn tests() -> TestSuite {
         )
       }),
       it("returns OperationFailed when the directory does not exist", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("errors_save_dir"))
+          use strings <- result.try(create_string_table("errors_save_dir"))
 
-          // Act
           save_to_file(strings, "/nonexistent_dream_ets/table.ets")
         }
 
@@ -1643,16 +1618,17 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("errors_save_private")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
           |> access(access_private())
+
+        // Act
         let result = {
           use private <- result.try(
             config.create(config_value)
             |> result.replace_error("create failed"),
           )
 
-          // Act
           run(fn() { save_to_file(private, "build/errors_save_private.ets") })
         }
 
@@ -1663,12 +1639,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should report that the table cannot be read")
       }),
       it("returns Ok when the file is written", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("persist_save"))
+          use strings <- result.try(create_string_table("persist_save"))
           use _ <- result.try(set(strings, "key1", "value1"))
 
-          // Act
           save_to_file(strings, "build/persist_save.ets")
         }
 
@@ -1679,12 +1654,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should save the table")
       }),
       it("keeps the data in the table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("persist_keep"))
+          use strings <- result.try(create_string_table("persist_keep"))
           use _ <- result.try(set(strings, "important", "data"))
 
-          // Act
           use _ <- result.try(save_to_file(strings, "build/persist_keep.ets"))
           get(strings, "important")
         }
@@ -1717,11 +1691,12 @@ pub fn tests() -> TestSuite {
       it("returns OperationFailed when the table name is in use", fn() {
         // Arrange
         let filename = "build/errors_load_in_use.ets"
+
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("errors_load_in_use"))
+          use strings <- result.try(create_string_table("errors_load_in_use"))
           use _ <- result.try(save_to_file(strings, filename))
 
-          // Act
           load_from_file(filename)
           |> result.replace(Nil)
         }
@@ -1735,13 +1710,14 @@ pub fn tests() -> TestSuite {
       it("restores the saved data under the table name", fn() {
         // Arrange
         let filename = "build/persist_load.ets"
+
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("persist_load"))
+          use strings <- result.try(create_string_table("persist_load"))
           use _ <- result.try(set(strings, "loaded", "value"))
           use _ <- result.try(save_to_file(strings, filename))
           use _ <- result.try(delete_table(strings))
 
-          // Act
           use _loaded <- result.try(load_from_file(filename))
 
           // A named table is found by its name, so the first handle reads the
@@ -1760,14 +1736,13 @@ pub fn tests() -> TestSuite {
       it(
         "set returns OperationFailed for a protected table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use protected <- result.try(
               protected_string_table("refused_set")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             run(fn() { set(protected, "key", "value") })
           }
 
@@ -1783,14 +1758,13 @@ pub fn tests() -> TestSuite {
       it(
         "get returns OperationFailed for a private table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use private <- result.try(
               private_string_table("refused_get")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             run(fn() { get(private, "key") })
           }
 
@@ -1806,14 +1780,13 @@ pub fn tests() -> TestSuite {
       it(
         "delete returns OperationFailed for a protected table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use protected <- result.try(
               protected_string_table("refused_delete")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             run(fn() { delete(protected, "key") })
           }
 
@@ -1829,14 +1802,13 @@ pub fn tests() -> TestSuite {
       it(
         "member returns OperationFailed for a private table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use private <- result.try(
               private_string_table("refused_member")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             run(fn() { member(private, "key") })
           }
 
@@ -1852,14 +1824,13 @@ pub fn tests() -> TestSuite {
       it(
         "delete_table returns OperationFailed for a protected table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use protected <- result.try(
               protected_string_table("refused_delete_table")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             run(fn() { delete_table(protected) })
           }
 
@@ -1875,14 +1846,13 @@ pub fn tests() -> TestSuite {
       it(
         "size returns OperationFailed for a private table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use private <- result.try(
               private_string_table("refused_size")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             run(fn() { size(private) })
           }
 
@@ -1898,14 +1868,13 @@ pub fn tests() -> TestSuite {
       it(
         "keys returns OperationFailed for a private table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use private <- result.try(
               private_string_table("refused_keys")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             run(fn() { keys(private) })
           }
 
@@ -1921,14 +1890,13 @@ pub fn tests() -> TestSuite {
       it(
         "values returns OperationFailed for a private table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use private <- result.try(
               private_string_table("refused_values")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             run(fn() { values(private) })
           }
 
@@ -1944,15 +1912,14 @@ pub fn tests() -> TestSuite {
       it(
         "to_list returns OperationFailed for a private table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use private <- result.try(
               private_string_table("refused_to_list")
               |> result.replace_error("create failed"),
             )
 
-            // Act
-            run(fn() { to_list(private) })
+            run(fn() { get_pairs(private) })
           }
 
           // Assert
@@ -1967,15 +1934,14 @@ pub fn tests() -> TestSuite {
       it(
         "insert_new returns OperationFailed for a protected table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use protected <- result.try(
               protected_string_table("refused_insert_new")
               |> result.replace_error("create failed"),
             )
 
-            // Act
-            run(fn() { insert_new(protected, "key", "value") })
+            run(fn() { add_if_absent(protected, "key", "value") })
           }
 
           // Assert
@@ -1990,14 +1956,13 @@ pub fn tests() -> TestSuite {
       it(
         "take returns OperationFailed for a protected table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use protected <- result.try(
               protected_string_table("refused_take")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             run(fn() { take(protected, "key") })
           }
 
@@ -2013,7 +1978,7 @@ pub fn tests() -> TestSuite {
       it(
         "update_element returns OperationFailed for a protected table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use protected <- result.try(
               protected_string_table("refused_update_element")
@@ -2024,10 +1989,7 @@ pub fn tests() -> TestSuite {
               |> result.replace_error("set failed"),
             )
 
-            // Act
-            run(fn() {
-              update_element(protected, "key", 2, dynamic.string("new"))
-            })
+            run(fn() { set_element(protected, "key", 2, dynamic.string("new")) })
           }
 
           // Assert
@@ -2042,14 +2004,13 @@ pub fn tests() -> TestSuite {
       it(
         "delete_all_objects returns OperationFailed for a protected table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use protected <- result.try(
               protected_string_table("refused_delete_all")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             run(fn() { delete_all_objects(protected) })
           }
 
@@ -2065,14 +2026,13 @@ pub fn tests() -> TestSuite {
       it(
         "match returns OperationFailed for a private table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use private <- result.try(
               private_string_table("refused_match")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             run(fn() {
               match(
                 private,
@@ -2096,14 +2056,13 @@ pub fn tests() -> TestSuite {
       it(
         "match_object returns OperationFailed for a private table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use private <- result.try(
               private_string_table("refused_match_object")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             run(fn() {
               match_object(
                 private,
@@ -2127,14 +2086,13 @@ pub fn tests() -> TestSuite {
       it(
         "select returns OperationFailed for a private table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use private <- result.try(
               private_string_table("refused_select")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             run(fn() { select(private, list([])) })
           }
 
@@ -2165,8 +2123,18 @@ fn typed_string_table(
   table_type: TableType,
 ) -> Result(Table(String, String), EtsError) {
   new(name)
-  |> key_string()
-  |> value_string()
-  |> config.table_type(table_type)
+  |> set_string_key()
+  |> set_string_value()
+  |> set_table_type(table_type)
   |> config.create()
 }
+
+// Delete after the first key was read, before the next ETS operation.
+// The test owns the named table, so no scheduler timing is involved.
+fn delete_during_walk(key: String) -> String {
+  let assert True = delete_native_table(atom.create("deleted_during_walk"))
+  key
+}
+
+@external(erlang, "ets", "delete")
+fn delete_native_table(name: Atom) -> Bool

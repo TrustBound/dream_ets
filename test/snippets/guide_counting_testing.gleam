@@ -3,7 +3,7 @@
 //// Tests the counter process from step 4 and the quota from step 5 with
 //// many processes at once.
 
-import dream_ets/helpers.{new_counter}
+import dream_ets/helpers.{create_counter}
 import dream_ets/operations.{get}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
@@ -41,7 +41,7 @@ pub fn tests() -> TestSuite {
     }),
     it("never spends more than the quota from ten processes", fn() {
       // Arrange
-      let assert Ok(spent) = new_counter("quota_test_ten_processes")
+      let assert Ok(spent) = create_counter("quota_test_ten_processes")
       let finished = new_subject()
       let workers = repeat(Nil, 10)
 

@@ -3,7 +3,7 @@
 //// the exact value that the guide shows. The output that the guide shows is
 //// compared with the files in test/outputs.
 
-import dream_ets/helpers.{new_string_table}
+import dream_ets/helpers.{create_string_table}
 import dream_ets/operations.{get, size}
 import dream_ets/table.{OperationFailed}
 import dream_test/matchers.{be_equal, or_fail_with, should}
@@ -14,7 +14,7 @@ import fixtures/output_file.{calls, read, value}
 import gleam/list.{length}
 import gleam/option.{None, Some}
 import gleam/string.{inspect}
-import snippets/guide_locks_lock.{is_locked, try_lock, unlock}
+import snippets/guide_locks_lock.{get_lock_status, try_lock, unlock}
 import snippets/guide_locks_outbox.{
   create_outbox, queue_message, three_messages_for_ada,
 }
@@ -26,14 +26,14 @@ pub fn tests() -> TestSuite {
   describe("locks and work queues guide", [
     it("step 1: the lock functions give the output that the guide shows", fn() {
       // Arrange
-      let assert Ok(locks) = new_string_table("guide_locks_lock")
+      let assert Ok(locks) = create_string_table("guide_locks_lock")
 
       // Act
       let first = try_lock(locks, "report:42", "worker:1")
       let second = try_lock(locks, "report:42", "worker:2")
       let wrong_owner = unlock(locks, "report:42", "worker:2")
       let owner = unlock(locks, "report:42", "worker:1")
-      let locked = is_locked(locks, "report:42")
+      let locked = get_lock_status(locks, "report:42")
 
       // Assert
       calls([
@@ -41,7 +41,7 @@ pub fn tests() -> TestSuite {
         #("try_lock(locks, \"report:42\", \"worker:2\")", inspect(second)),
         #("unlock(locks, \"report:42\", \"worker:2\")", inspect(wrong_owner)),
         #("unlock(locks, \"report:42\", \"worker:1\")", inspect(owner)),
-        #("is_locked(locks, \"report:42\")", inspect(locked)),
+        #("get_lock_status(locks, \"report:42\")", inspect(locked)),
       ])
       |> should
       |> be_equal(read("guide_locks_lock"))
@@ -59,12 +59,12 @@ pub fn tests() -> TestSuite {
     }),
     it("failures: a lock stays when its holder stops", fn() {
       // Arrange
-      let assert Ok(locks) = new_string_table("guide_locks_crashed")
+      let assert Ok(locks) = create_string_table("guide_locks_crashed")
       let assert Ok(Ok(True)) =
         run(fn() { try_lock(locks, "report:42", "worker:1") })
 
       // Act
-      let locked = is_locked(locks, "report:42")
+      let locked = get_lock_status(locks, "report:42")
 
       // Assert
       locked

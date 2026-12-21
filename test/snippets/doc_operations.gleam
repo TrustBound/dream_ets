@@ -2,24 +2,25 @@
 ////
 //// The examples in the doc comments of the operations module.
 
-import dream_ets/helpers.{new_string_table}
+import dream_errors.{get_message}
+import dream_ets/helpers.{create_string_table}
 import dream_ets/operations.{
-  delete, delete_all_objects, delete_table, get, get_all, insert_new, keys,
-  load_from_file, match, match_object, save_to_file, select, set, size, take,
-  take_all, to_list, update_element, values,
+  add_if_absent, delete, delete_all_objects, delete_table, get, get_all,
+  get_pairs, keys, load_from_file, match, match_object, remove_all_values,
+  save_to_file, select, set, set_element, size, take, values,
 }
-import dream_ets/table.{type EtsError, type Table}
+import dream_ets/table.{type EtsError, type Table, ets_error_to_error}
 import gleam/dynamic.{type Dynamic, array}
 import gleam/erlang/atom.{create, to_dynamic}
 import gleam/int.{to_string}
 import gleam/list.{fold, map}
 import gleam/option.{type Option, None, Some}
 import gleam/result.{try}
-import gleam/string.{inspect, length}
+import gleam/string.{length}
 
 pub fn crud() -> Result(Option(String), EtsError) {
   // Create table
-  use cache <- try(new_string_table("doc_operations_crud"))
+  use cache <- try(create_string_table("doc_operations_crud"))
 
   // Basic CRUD
   use _ <- try(set(cache, "user:123", "Alice"))
@@ -38,7 +39,7 @@ pub fn describe_user(users: Table(String, String), key: String) -> String {
   case get(users, key) {
     Ok(Some(name)) -> "Found: " <> name
     Ok(None) -> "User not found"
-    Error(error) -> "Lookup failed: " <> inspect(error)
+    Error(error) -> "Lookup failed: " <> get_message(ets_error_to_error(error))
   }
 }
 
@@ -53,37 +54,37 @@ pub fn drop_table(users: Table(String, String)) -> Result(Nil, EtsError) {
 pub fn describe_size(users: Table(String, String)) -> String {
   case size(users) {
     Ok(count) -> "Table has " <> to_string(count) <> " entries"
-    Error(error) -> "Size failed: " <> inspect(error)
+    Error(error) -> "Size failed: " <> get_message(ets_error_to_error(error))
   }
 }
 
 pub fn list_keys(users: Table(String, String)) -> List(String) {
   case keys(users) {
     Ok(all_keys) -> map(all_keys, fn(key) { "Key: " <> key })
-    Error(error) -> ["Keys failed: " <> inspect(error)]
+    Error(error) -> ["Keys failed: " <> get_message(ets_error_to_error(error))]
   }
 }
 
-pub fn count_characters(users: Table(String, String)) -> Int {
+pub fn count_characters(users: Table(String, String)) -> Result(Int, EtsError) {
   case values(users) {
     Ok(all_values) ->
-      fold(all_values, 0, fn(total, value) { total + length(value) })
-    Error(_) -> 0
+      Ok(fold(all_values, 0, fn(total, value) { total + length(value) }))
+    Error(error) -> Error(error)
   }
 }
 
 pub fn list_pairs(users: Table(String, String)) -> List(String) {
-  case to_list(users) {
+  case get_pairs(users) {
     Ok(pairs) -> map(pairs, fn(pair) { pair.0 <> " => " <> pair.1 })
-    Error(error) -> ["List failed: " <> inspect(error)]
+    Error(error) -> ["List failed: " <> get_message(ets_error_to_error(error))]
   }
 }
 
 pub fn create_user(users: Table(String, String)) -> String {
-  case insert_new(users, "user:123", "Alice") {
+  case add_if_absent(users, "user:123", "Alice") {
     Ok(True) -> "User created"
     Ok(False) -> "User already exists"
-    Error(error) -> "Insert failed: " <> inspect(error)
+    Error(error) -> "Insert failed: " <> get_message(ets_error_to_error(error))
   }
 }
 
@@ -92,10 +93,11 @@ pub fn register_user(
   user_id: String,
   name: String,
 ) -> Result(String, String) {
-  case insert_new(users, user_id, name) {
+  case add_if_absent(users, user_id, name) {
     Ok(True) -> Ok("User registered")
     Ok(False) -> Error("User ID already taken")
-    Error(error) -> Error("Database error: " <> inspect(error))
+    Error(error) ->
+      Error("Database error: " <> get_message(ets_error_to_error(error)))
   }
 }
 
@@ -104,10 +106,11 @@ pub fn acquire_lock(
   resource_id: String,
   owner_id: String,
 ) -> Result(String, String) {
-  case insert_new(locks, resource_id, owner_id) {
+  case add_if_absent(locks, resource_id, owner_id) {
     Ok(True) -> Ok("Lock acquired")
     Ok(False) -> Error("Resource locked by another process")
-    Error(error) -> Error("Lock system error: " <> inspect(error))
+    Error(error) ->
+      Error("Lock system error: " <> get_message(ets_error_to_error(error)))
   }
 }
 
@@ -116,7 +119,7 @@ pub fn take_job(jobs: Table(String, String)) -> String {
     // The job is now removed from the queue
     Ok(Some(job)) -> "Processing " <> job
     Ok(None) -> "Job not found"
-    Error(error) -> "Take failed: " <> inspect(error)
+    Error(error) -> "Take failed: " <> get_message(ets_error_to_error(error))
   }
 }
 
@@ -129,7 +132,7 @@ pub fn claim_next_job(
     Ok(Some(job)) -> worker_id <> " claimed " <> job
     // No jobs available
     Ok(None) -> worker_id <> " found no job"
-    Error(error) -> "Queue error: " <> inspect(error)
+    Error(error) -> "Queue error: " <> get_message(ets_error_to_error(error))
   }
 }
 
@@ -140,7 +143,8 @@ pub fn evict_entry(
   case take(cache, key) {
     Ok(Some(old_value)) -> Ok(old_value)
     Ok(None) -> Error("Key not in cache")
-    Error(error) -> Error("Cache error: " <> inspect(error))
+    Error(error) ->
+      Error("Cache error: " <> get_message(ets_error_to_error(error)))
   }
 }
 
@@ -152,7 +156,8 @@ pub fn use_token(
     // A token can be used only once
     Ok(Some(token_data)) -> Ok(token_data)
     Ok(None) -> Error("Invalid or already used token")
-    Error(error) -> Error("Token system error: " <> inspect(error))
+    Error(error) ->
+      Error("Token system error: " <> get_message(ets_error_to_error(error)))
   }
 }
 
@@ -179,7 +184,7 @@ pub fn replace_value(
 ) -> Result(Option(String), EtsError) {
   use _ <- try(set(users, "user:123", "Alice"))
   // Position 2 is the value in the {key, value} object
-  use _ <- try(update_element(users, "user:123", 2, dynamic.string("Bob")))
+  use _ <- try(set_element(users, "user:123", 2, dynamic.string("Bob")))
   get(users, "user:123")
 }
 
@@ -253,5 +258,5 @@ pub fn remove_tags(
   tags: Table(String, String),
 ) -> Result(List(String), EtsError) {
   // Read and remove every value of the key in one operation
-  take_all(tags, "post-1")
+  remove_all_values(tags, "post-1")
 }

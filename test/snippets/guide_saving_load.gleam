@@ -3,7 +3,7 @@
 //// Loads a saved table at start-up, gives it its types, and starts with an
 //// empty table when no file exists yet.
 
-import dream_ets/config.{create, key_string, new, value_string}
+import dream_ets/config.{create, new, set_string_key, set_string_value}
 import dream_ets/encoders.{string_decoder, string_encoder}
 import dream_ets/operations.{load_from_file}
 import dream_ets/table.{type EtsError, type Table, OperationFailed, new_table}
@@ -36,18 +36,24 @@ pub fn load_or_create_settings(
   case load_settings(name, path) {
     Ok(settings) -> Ok(settings)
     // On the first start there is no file yet
-    Error(OperationFailed(reason)) ->
-      case contains(reason, "enoent") {
-        True -> create_settings(name)
-        False -> Error(OperationFailed(reason))
-      }
+    Error(OperationFailed(reason)) -> recover_from_missing_file(name, reason)
     Error(error) -> Error(error)
   }
 }
 
 fn create_settings(name: String) -> Result(Table(String, String), EtsError) {
   new(name)
-  |> key_string()
-  |> value_string()
+  |> set_string_key()
+  |> set_string_value()
   |> create()
+}
+
+fn recover_from_missing_file(
+  name: String,
+  reason: String,
+) -> Result(Table(String, String), EtsError) {
+  case contains(reason, "enoent") {
+    True -> create_settings(name)
+    False -> Error(OperationFailed(reason))
+  }
 }

@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
   push:
     branches:
       - main
@@ -28,6 +29,8 @@ jobs:
           # Dream Snippets compares the docs of each release with the files at
           # its tag, so the job needs the full history with the tags.
           fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       # Keep downloaded packages between runs, so gleam does not ask the Hex
       # API to resolve versions on every run. The key is unique per run; the
@@ -66,7 +69,16 @@ jobs:
         # script, so CI runs what the docs show.
         env:
           CI: "true"
-        run: make check
+        run: sh scripts/check.sh
+
+      - name: Check Dream Standards and the pull request checklist
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          jq '.pull_request | {title, body, labels}' "$GITHUB_EVENT_PATH" > build/pull_request.json
+          gleam run -m our_standards -- check --all --exceptions --branch="$HEAD_REF" --base="origin/$BASE_REF" --pull-request=build/pull_request.json
 
       - name: Read coverage for the badge
         # Runs on every event, so a pull request also shows that the JSON

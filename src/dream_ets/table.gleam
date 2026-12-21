@@ -13,13 +13,13 @@
 ////   // Create a table using the builder
 ////   use cache <- try(
 ////     new("doc_table_cache")
-////     |> key_string()
-////     |> value_string()
+////     |> set_string_key()
+////     |> set_string_value()
 ////     |> create(),
 ////   )
 ////
 ////   // Or use convenience functions
-////   use counter <- try(new_counter("doc_table_counts"))
+////   use counter <- try(create_counter("doc_table_counts"))
 ////
 ////   Ok(#(get_table_name(cache), get_table_name(counter)))
 //// }
@@ -62,8 +62,8 @@ import gleam/result.{map_error, unwrap}
 ///   // Create a string-to-string table
 ///   use cache <- try(
 ///     new("doc_table_typed")
-///     |> key_string()
-///     |> value_string()
+///     |> set_string_key()
+///     |> set_string_value()
 ///     |> create(),
 ///   )
 ///
@@ -206,27 +206,13 @@ pub fn get_table_ref(table: Table(k, v)) -> EtsTableRef {
 ///
 /// ```gleam
 /// pub fn cache_name() -> Result(String, EtsError) {
-///   use cache <- try(new_string_table("doc_table_named"))
+///   use cache <- try(create_string_table("doc_table_named"))
 ///   Ok(get_table_name(cache))
 /// }
 /// ```
 pub fn get_table_name(table: Table(k, v)) -> String {
   let Table(_, name, _, _, _, _) = table
   name
-}
-
-// coverage:ignore-function only callers from before 3.1.0 use this
-/// The internal table reference. Use `get_table_ref`.
-@deprecated("Use get_table_ref")
-pub fn table_ref(table: Table(k, v)) -> EtsTableRef {
-  get_table_ref(table)
-}
-
-// coverage:ignore-function only callers from before 3.1.0 use this
-/// The name of the table. Use `get_table_name`.
-@deprecated("Use get_table_name")
-pub fn table_name(table: Table(k, v)) -> String {
-  get_table_name(table)
 }
 
 /// Encode a key for storage
@@ -279,10 +265,10 @@ pub fn encode_key(table: Table(k, v), key: k) -> Dynamic {
 ///
 /// ```gleam
 /// pub fn read_key(cache: Table(String, String)) -> Result(String, DecodeError) {
-///   decode_key(cache, string("user:123"))
+///   parse_key(cache, string("user:123"))
 /// }
 /// ```
-pub fn decode_key(
+pub fn parse_key(
   table: Table(k, v),
   dyn: Dynamic,
 ) -> Result(k, decode.DecodeError) {
@@ -341,10 +327,10 @@ pub fn encode_value(table: Table(k, v), value: v) -> Dynamic {
 ///
 /// ```gleam
 /// pub fn read_value(cache: Table(String, String)) -> Result(String, DecodeError) {
-///   decode_value(cache, string("Alice"))
+///   parse_value(cache, string("Alice"))
 /// }
 /// ```
-pub fn decode_value(
+pub fn parse_value(
   table: Table(k, v),
   dyn: Dynamic,
 ) -> Result(v, decode.DecodeError) {

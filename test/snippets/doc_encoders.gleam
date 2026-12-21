@@ -2,7 +2,9 @@
 ////
 //// The examples in the doc comments of the encoders module.
 
-import dream_ets/config.{create, key, key_string, new, value, value_string}
+import dream_ets/config.{
+  create, key, new, set_string_key, set_string_value, value,
+}
 import dream_ets/encoders.{
   bool_decoder, bool_encoder, float_decoder, float_encoder, int_decoder,
   int_encoder, string_decoder, string_encoder,
@@ -14,6 +16,7 @@ import gleam/dynamic/decode.{type Decoder, failure, field, success, then}
 import gleam/json.{object, parse, to_string}
 import gleam/option.{type Option}
 import gleam/result.{try}
+import gleam/string.{inspect}
 
 pub type User {
   User(name: String, age: Int)
@@ -30,8 +33,8 @@ pub fn create_with_encoders() -> Result(
   // Use convenience functions (recommended)
   use cache <- try(
     new("doc_encoders_cache")
-    |> key_string()
-    |> value_string()
+    |> set_string_key()
+    |> set_string_value()
     |> create(),
   )
 
@@ -63,14 +66,14 @@ pub fn decode_user() -> Decoder(User) {
   use json_text <- then(decode.string)
   case parse(json_text, user_from_json()) {
     Ok(user) -> success(user)
-    Error(_) -> failure(User("", 0), "User JSON")
+    Error(reason) -> failure(User("", 0), "User JSON: " <> inspect(reason))
   }
 }
 
 pub fn store_user() -> Result(Option(User), EtsError) {
   use users <- try(
     new("doc_encoders_users")
-    |> key_string()
+    |> set_string_key()
     |> value(encode_user, decode_user())
     |> create(),
   )
@@ -91,7 +94,7 @@ pub fn decode_point() -> Decoder(Point) {
 pub fn store_point() -> Result(Option(Point), EtsError) {
   use points <- try(
     new("doc_encoders_points")
-    |> key_string()
+    |> set_string_key()
     |> value(encode_point, decode_point())
     |> create(),
   )
@@ -113,7 +116,7 @@ pub fn string_table() -> Result(Option(String), EtsError) {
 pub fn int_table() -> Result(Option(Int), EtsError) {
   use scores <- try(
     new("doc_encoders_ints")
-    |> key_string()
+    |> set_string_key()
     |> value(int_encoder, int_decoder())
     |> create(),
   )
@@ -124,7 +127,7 @@ pub fn int_table() -> Result(Option(Int), EtsError) {
 pub fn bool_table() -> Result(Option(Bool), EtsError) {
   use flags <- try(
     new("doc_encoders_bools")
-    |> key_string()
+    |> set_string_key()
     |> value(bool_encoder, bool_decoder())
     |> create(),
   )
@@ -135,7 +138,7 @@ pub fn bool_table() -> Result(Option(Bool), EtsError) {
 pub fn float_table() -> Result(Option(Float), EtsError) {
   use prices <- try(
     new("doc_encoders_floats")
-    |> key_string()
+    |> set_string_key()
     |> value(float_encoder, float_decoder())
     |> create(),
   )

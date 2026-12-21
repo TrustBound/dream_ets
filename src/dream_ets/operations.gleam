@@ -5,12 +5,12 @@
 ////
 //// ## Quick Start
 ////
-//// ### Set, get and delete <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L20-L29"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+//// ### Set, get and delete <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L21-L30"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ////
 //// ```gleam
 //// pub fn crud() -> Result(Option(String), EtsError) {
 ////   // Create table
-////   use cache <- try(new_string_table("doc_operations_crud"))
+////   use cache <- try(create_string_table("doc_operations_crud"))
 ////
 ////   // Basic CRUD
 ////   use _ <- try(set(cache, "user:123", "Alice"))
@@ -31,15 +31,15 @@
 ////
 //// ### Advanced Operations
 ////
-//// - `insert_new()` - Insert only if key doesn't exist
+//// - `add_if_absent()` - Insert only if key doesn't exist
 //// - `take()` - Get and remove atomically
-//// - `update_element()` - Update tuple elements in-place
+//// - `set_element()` - Update tuple elements in-place
 ////
 //// ### Bulk Operations
 ////
 //// - `keys()` - Get all keys
 //// - `values()` - Get all values
-//// - `to_list()` - Get all key-value pairs
+//// - `get_pairs()` - Get all key-value pairs
 //// - `size()` - Count the stored objects
 ////
 //// ### Table Management
@@ -69,19 +69,20 @@
 //// ## Performance Notes
 ////
 //// - `set()`, `get()`, `delete()` - O(1) constant time
-//// - `keys()`, `values()`, `to_list()` - O(n) iterates entire table
+//// - `keys()`, `values()`, `get_pairs()` - O(n) iterates entire table
 //// - `size()` - O(1): ETS keeps the count of objects
 ////
 //// ## Concurrency
 ////
-//// All operations are safe for concurrent access. Enable `read_concurrency`
-//// and `write_concurrency` in table configuration for better performance
+//// All operations are safe for concurrent access. Enable `set_read_concurrency`
+//// and `set_write_concurrency` in table configuration for better performance
 //// under high concurrent load.
 
-import dream_ets/internal.{
-  type EtsFfiError, EmptyTable, EndOfTable, InvalidOperation, SeveralObjects,
-  delete_key, file2tab, insert, lookup, tab2file, take_one, to_dynamic,
-}
+import dream_ets/internal/native/bindings.{
+  type EtsFfiError, EmptyTable, EndOfTable, SeveralObjects, delete_key, file2tab,
+  get_first_key, get_next_key, insert, lookup, remove_one, tab2file, to_dynamic,
+} as internal
+import dream_ets/internal/native/errors.{ffi_error_to_ets_error}
 import dream_ets/table
 import dream_ets/table_reference.{type EtsTableRef}
 import gleam/dynamic.{type Dynamic}
@@ -123,7 +124,7 @@ import gleam/result.{map_error, try, unwrap}
 ///
 /// ## Example
 ///
-/// ### Set and replace a value <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L31-L35"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Set and replace a value <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L32-L36"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn set_twice(users: Table(String, String)) -> Result(Nil, EtsError) {
@@ -171,14 +172,14 @@ pub fn set(
 ///
 /// ## Example
 ///
-/// ### Handle each lookup result <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L37-L43"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Handle each lookup result <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L38-L44"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn describe_user(users: Table(String, String), key: String) -> String {
 ///   case get(users, key) {
 ///     Ok(Some(name)) -> "Found: " <> name
 ///     Ok(None) -> "User not found"
-///     Error(error) -> "Lookup failed: " <> inspect(error)
+///     Error(error) -> "Lookup failed: " <> get_message(ets_error_to_error(error))
 ///   }
 /// }
 /// ```
@@ -189,13 +190,10 @@ pub fn get(
   let encoded_key = table.encode_key(table, key)
   let table_ref = table.get_table_ref(table)
 
-  case lookup(table_ref, encoded_key) {
-    Ok([]) -> Ok(None)
-    Ok([dyn_object]) -> decode_lookup_result(table, dyn_object)
-    Ok(dyn_objects) ->
-      Error(several_values_error(length(dyn_objects), "get_all"))
-    Error(err) -> Error(ffi_error_to_ets_error(err))
-  }
+  use objects <- try(
+    lookup(table_ref, encoded_key) |> map_error(ffi_error_to_ets_error),
+  )
+  get_single_value(table, objects)
 }
 
 /// Get every value stored under a key
@@ -224,7 +222,7 @@ pub fn get(
 ///
 /// ## Example
 ///
-/// ### Read every value of a bag key <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L243-L250"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Read every value of a bag key <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L248-L255"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn tags_of_post(
@@ -240,7 +238,7 @@ pub fn get(
 /// ## See Also
 ///
 /// - `get()` - Read the one value of a key
-/// - `take_all()` - Read and remove every value of a key
+/// - `remove_all_values()` - Read and remove every value of a key
 pub fn get_all(
   table: table.Table(k, v),
   key: k,
@@ -249,8 +247,8 @@ pub fn get_all(
   let table_ref = table.get_table_ref(table)
 
   case lookup(table_ref, encoded_key) {
-    Ok(dyn_objects) -> decode_objects(table, dyn_objects)
-    Error(err) -> Error(ffi_error_to_ets_error(err))
+    Ok(dyn_objects) -> parse_objects(table, dyn_objects)
+    Error(error) -> Error(ffi_error_to_ets_error(error))
   }
 }
 
@@ -277,7 +275,7 @@ pub fn get_all(
 ///
 /// ## Example
 ///
-/// ### Delete a key <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L45-L47"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Delete a key <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L46-L48"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn remove_user(users: Table(String, String)) -> Result(Nil, EtsError) {
@@ -315,7 +313,7 @@ pub fn delete(table: table.Table(k, v), key: k) -> Result(Nil, table.EtsError) {
 ///
 /// ## Example
 ///
-/// ### Check whether a user exists <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_member.gleam#L11-L18"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Check whether a user exists <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_member.gleam#L13-L20"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn describe_user(users: Table(String, String), user_id: String) -> String {
@@ -323,7 +321,7 @@ pub fn delete(table: table.Table(k, v), key: k) -> Result(Nil, table.EtsError) {
 ///     Ok(True) -> user_id <> " exists"
 ///     Ok(False) -> user_id <> " does not exist"
 ///     Error(TableNotFound) -> "The table was deleted"
-///     Error(other) -> "Check failed: " <> inspect(other)
+///     Error(other) -> "Check failed: " <> get_message(ets_error_to_error(other))
 ///   }
 /// }
 /// ```
@@ -336,7 +334,7 @@ pub fn delete(table: table.Table(k, v), key: k) -> Result(Nil, table.EtsError) {
 /// ## See Also
 ///
 /// - `get()` - Retrieve the value if you need it
-/// - `insert_new()` - Insert only if key doesn't exist
+/// - `add_if_absent()` - Insert only if key doesn't exist
 pub fn member(
   table: table.Table(k, v),
   key: k,
@@ -368,7 +366,7 @@ pub fn member(
 ///
 /// ## Example
 ///
-/// ### Delete a table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L49-L51"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Delete a table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L50-L52"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn drop_table(users: Table(String, String)) -> Result(Nil, EtsError) {
@@ -406,13 +404,13 @@ pub fn delete_table(table: table.Table(k, v)) -> Result(Nil, table.EtsError) {
 ///
 /// ## Example
 ///
-/// ### Show the table size <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L53-L58"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Show the table size <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L54-L59"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn describe_size(users: Table(String, String)) -> String {
 ///   case size(users) {
 ///     Ok(count) -> "Table has " <> to_string(count) <> " entries"
-///     Error(error) -> "Size failed: " <> inspect(error)
+///     Error(error) -> "Size failed: " <> get_message(ets_error_to_error(error))
 ///   }
 /// }
 /// ```
@@ -449,19 +447,19 @@ pub fn size(table: table.Table(k, v)) -> Result(Int, table.EtsError) {
 ///
 /// ## Example
 ///
-/// ### List the keys <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L60-L65"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### List the keys <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L61-L66"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn list_keys(users: Table(String, String)) -> List(String) {
 ///   case keys(users) {
 ///     Ok(all_keys) -> map(all_keys, fn(key) { "Key: " <> key })
-///     Error(error) -> ["Keys failed: " <> inspect(error)]
+///     Error(error) -> ["Keys failed: " <> get_message(ets_error_to_error(error))]
 ///   }
 /// }
 /// ```
 pub fn keys(table: table.Table(k, v)) -> Result(List(k), table.EtsError) {
   let table_ref = table.get_table_ref(table)
-  collect_all_keys(table, table_ref)
+  get_all_keys(table, table_ref)
 }
 
 /// Get all values from the table
@@ -487,20 +485,20 @@ pub fn keys(table: table.Table(k, v)) -> Result(List(k), table.EtsError) {
 ///
 /// ## Example
 ///
-/// ### Use every value <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L67-L73"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Use every value <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L68-L74"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
-/// pub fn count_characters(users: Table(String, String)) -> Int {
+/// pub fn count_characters(users: Table(String, String)) -> Result(Int, EtsError) {
 ///   case values(users) {
 ///     Ok(all_values) ->
-///       fold(all_values, 0, fn(total, value) { total + length(value) })
-///     Error(_) -> 0
+///       Ok(fold(all_values, 0, fn(total, value) { total + length(value) }))
+///     Error(error) -> Error(error)
 ///   }
 /// }
 /// ```
 pub fn values(table: table.Table(k, v)) -> Result(List(v), table.EtsError) {
   let table_ref = table.get_table_ref(table)
-  collect_all_values(table, table_ref)
+  get_all_values(table, table_ref)
 }
 
 /// Convert table to a list of key-value pairs
@@ -525,21 +523,21 @@ pub fn values(table: table.Table(k, v)) -> Result(List(v), table.EtsError) {
 ///
 /// ## Example
 ///
-/// ### List the pairs <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L75-L80"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### List the pairs <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L76-L81"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn list_pairs(users: Table(String, String)) -> List(String) {
-///   case to_list(users) {
+///   case get_pairs(users) {
 ///     Ok(pairs) -> map(pairs, fn(pair) { pair.0 <> " => " <> pair.1 })
-///     Error(error) -> ["List failed: " <> inspect(error)]
+///     Error(error) -> ["List failed: " <> get_message(ets_error_to_error(error))]
 ///   }
 /// }
 /// ```
-pub fn to_list(
+pub fn get_pairs(
   table: table.Table(k, v),
 ) -> Result(List(#(k, v)), table.EtsError) {
   let table_ref = table.get_table_ref(table)
-  collect_all_pairs(table, table_ref)
+  get_all_pairs(table, table_ref)
 }
 
 /// Insert only if the key doesn't exist
@@ -566,21 +564,21 @@ pub fn to_list(
 ///
 /// ## Example
 ///
-/// ### Create a user once <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L82-L88"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a user once <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L83-L89"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn create_user(users: Table(String, String)) -> String {
-///   case insert_new(users, "user:123", "Alice") {
+///   case add_if_absent(users, "user:123", "Alice") {
 ///     Ok(True) -> "User created"
 ///     Ok(False) -> "User already exists"
-///     Error(error) -> "Insert failed: " <> inspect(error)
+///     Error(error) -> "Insert failed: " <> get_message(ets_error_to_error(error))
 ///   }
 /// }
 /// ```
 ///
 /// ## Use Cases
 ///
-/// ### Preventing Duplicate Registrations <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L90-L100"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Preventing Duplicate Registrations <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L91-L102"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn register_user(
@@ -588,15 +586,16 @@ pub fn to_list(
 ///   user_id: String,
 ///   name: String,
 /// ) -> Result(String, String) {
-///   case insert_new(users, user_id, name) {
+///   case add_if_absent(users, user_id, name) {
 ///     Ok(True) -> Ok("User registered")
 ///     Ok(False) -> Error("User ID already taken")
-///     Error(error) -> Error("Database error: " <> inspect(error))
+///     Error(error) ->
+///       Error("Database error: " <> get_message(ets_error_to_error(error)))
 ///   }
 /// }
 /// ```
 ///
-/// ### Distributed Locks <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L102-L112"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Distributed Locks <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L104-L115"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn acquire_lock(
@@ -604,17 +603,18 @@ pub fn to_list(
 ///   resource_id: String,
 ///   owner_id: String,
 /// ) -> Result(String, String) {
-///   case insert_new(locks, resource_id, owner_id) {
+///   case add_if_absent(locks, resource_id, owner_id) {
 ///     Ok(True) -> Ok("Lock acquired")
 ///     Ok(False) -> Error("Resource locked by another process")
-///     Error(error) -> Error("Lock system error: " <> inspect(error))
+///     Error(error) ->
+///       Error("Lock system error: " <> get_message(ets_error_to_error(error)))
 ///   }
 /// }
 /// ```
 ///
 /// ## Why Not Use `member()` + `set()`?
 ///
-/// ### Member and set, compared with insert_new <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_insert_new_race.gleam#L10-L30"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Member and set, compared with add_if_absent <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_insert_new_race.gleam#L10-L30"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// // Race condition: another process can insert the key between the two calls
@@ -636,7 +636,7 @@ pub fn to_list(
 ///   key: String,
 ///   value: String,
 /// ) -> Result(Bool, EtsError) {
-///   insert_new(users, key, value)
+///   add_if_absent(users, key, value)
 /// }
 /// ```
 ///
@@ -644,7 +644,7 @@ pub fn to_list(
 ///
 /// - `set()` - Insert or update (always succeeds)
 /// - `member()` - Check existence only
-pub fn insert_new(
+pub fn add_if_absent(
   table: table.Table(k, v),
   key: k,
   value: v,
@@ -654,7 +654,7 @@ pub fn insert_new(
   let object = #(encoded_key, encoded_value)
   let table_ref = table.get_table_ref(table)
 
-  internal.insert_new(table_ref, to_dynamic(object))
+  internal.add_if_absent(table_ref, to_dynamic(object))
   |> map_error(ffi_error_to_ets_error)
 }
 
@@ -679,7 +679,7 @@ pub fn insert_new(
 ///
 /// ## Example
 ///
-/// ### Take a job <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L114-L121"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Take a job <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L117-L124"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn take_job(jobs: Table(String, String)) -> String {
@@ -687,14 +687,14 @@ pub fn insert_new(
 ///     // The job is now removed from the queue
 ///     Ok(Some(job)) -> "Processing " <> job
 ///     Ok(None) -> "Job not found"
-///     Error(error) -> "Take failed: " <> inspect(error)
+///     Error(error) -> "Take failed: " <> get_message(ets_error_to_error(error))
 ///   }
 /// }
 /// ```
 ///
 /// ## Use Cases
 ///
-/// ### Work Queue <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L123-L134"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Work Queue <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L126-L137"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn claim_next_job(
@@ -706,12 +706,12 @@ pub fn insert_new(
 ///     Ok(Some(job)) -> worker_id <> " claimed " <> job
 ///     // No jobs available
 ///     Ok(None) -> worker_id <> " found no job"
-///     Error(error) -> "Queue error: " <> inspect(error)
+///     Error(error) -> "Queue error: " <> get_message(ets_error_to_error(error))
 ///   }
 /// }
 /// ```
 ///
-/// ### Cache Eviction <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L136-L145"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Cache Eviction <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L139-L149"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn evict_entry(
@@ -721,12 +721,13 @@ pub fn insert_new(
 ///   case take(cache, key) {
 ///     Ok(Some(old_value)) -> Ok(old_value)
 ///     Ok(None) -> Error("Key not in cache")
-///     Error(error) -> Error("Cache error: " <> inspect(error))
+///     Error(error) ->
+///       Error("Cache error: " <> get_message(ets_error_to_error(error)))
 ///   }
 /// }
 /// ```
 ///
-/// ### Token Consumption <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L147-L157"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Token Consumption <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L151-L162"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn use_token(
@@ -737,14 +738,15 @@ pub fn insert_new(
 ///     // A token can be used only once
 ///     Ok(Some(token_data)) -> Ok(token_data)
 ///     Ok(None) -> Error("Invalid or already used token")
-///     Error(error) -> Error("Token system error: " <> inspect(error))
+///     Error(error) ->
+///       Error("Token system error: " <> get_message(ets_error_to_error(error)))
 ///   }
 /// }
 /// ```
 ///
 /// ## Why Not Use `get()` + `delete()`?
 ///
-/// ### get and delete, compared with take <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L159-L175"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### get and delete, compared with take <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L164-L180"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// // Race condition: another process can change the value between get and delete
@@ -770,7 +772,7 @@ pub fn insert_new(
 ///
 /// - `get()` - Retrieve without deleting
 /// - `delete()` - Delete without retrieving
-/// - `insert_new()` - Insert only if doesn't exist
+/// - `add_if_absent()` - Insert only if doesn't exist
 pub fn take(
   table: table.Table(k, v),
   key: k,
@@ -778,13 +780,10 @@ pub fn take(
   let encoded_key = table.encode_key(table, key)
   let table_ref = table.get_table_ref(table)
 
-  case take_one(table_ref, encoded_key) {
-    Ok([dyn_object]) -> decode_take_result(table, dyn_object)
-    Ok(_no_object) -> Ok(None)
-    Error(SeveralObjects(count)) ->
-      Error(several_values_error(count, "take_all"))
-    Error(err) -> Error(ffi_error_to_ets_error(err))
-  }
+  use objects <- try(
+    remove_one(table_ref, encoded_key) |> map_error(take_error_to_ets_error),
+  )
+  get_single_value(table, objects)
 }
 
 /// Read and remove every value stored under a key
@@ -812,14 +811,14 @@ pub fn take(
 ///
 /// ## Example
 ///
-/// ### Remove every value of a bag key <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L252-L257"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Remove every value of a bag key <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L257-L262"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn remove_tags(
 ///   tags: Table(String, String),
 /// ) -> Result(List(String), EtsError) {
 ///   // Read and remove every value of the key in one operation
-///   take_all(tags, "post-1")
+///   remove_all_values(tags, "post-1")
 /// }
 /// ```
 ///
@@ -827,7 +826,7 @@ pub fn take(
 ///
 /// - `take()` - Read and remove the one value of a key
 /// - `get_all()` - Read every value of a key
-pub fn take_all(
+pub fn remove_all_values(
   table: table.Table(k, v),
   key: k,
 ) -> Result(List(v), table.EtsError) {
@@ -835,8 +834,8 @@ pub fn take_all(
   let table_ref = table.get_table_ref(table)
 
   case internal.take(table_ref, encoded_key) {
-    Ok(dyn_objects) -> decode_objects(table, dyn_objects)
-    Error(err) -> Error(ffi_error_to_ets_error(err))
+    Ok(dyn_objects) -> parse_objects(table, dyn_objects)
+    Error(error) -> Error(ffi_error_to_ets_error(error))
   }
 }
 
@@ -868,7 +867,7 @@ pub fn take_all(
 ///
 /// ## Example
 ///
-/// ### Replace a value in place <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L177-L184"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Replace a value in place <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L182-L189"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn replace_value(
@@ -876,7 +875,7 @@ pub fn take_all(
 /// ) -> Result(Option(String), EtsError) {
 ///   use _ <- try(set(users, "user:123", "Alice"))
 ///   // Position 2 is the value in the {key, value} object
-///   use _ <- try(update_element(users, "user:123", 2, dynamic.string("Bob")))
+///   use _ <- try(set_element(users, "user:123", 2, dynamic.string("Bob")))
 ///   get(users, "user:123")
 /// }
 /// ```
@@ -885,7 +884,7 @@ pub fn take_all(
 ///
 /// - `set()` - Store a whole value
 /// - [ets:update_element/3](https://www.erlang.org/doc/apps/stdlib/ets.html#update_element/3)
-pub fn update_element(
+pub fn set_element(
   table: table.Table(k, v),
   key: k,
   pos: Int,
@@ -894,7 +893,7 @@ pub fn update_element(
   let encoded_key = table.encode_key(table, key)
   let table_ref = table.get_table_ref(table)
 
-  internal.update_element(table_ref, encoded_key, pos, value)
+  internal.set_element(table_ref, encoded_key, pos, value)
   |> map_error(ffi_error_to_ets_error)
 }
 
@@ -919,7 +918,7 @@ pub fn update_element(
 ///
 /// ## Example
 ///
-/// ### Clear a cache <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L186-L191"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Clear a cache <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L191-L196"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn clear_cache(cache: Table(String, String)) -> Result(Int, EtsError) {
@@ -966,7 +965,7 @@ pub fn delete_all_objects(
 ///
 /// ## Example
 ///
-/// ### Bind the key and the value of each object <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L193-L203"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Bind the key and the value of each object <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L198-L208"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn match_pairs(
@@ -998,7 +997,7 @@ pub fn match(
 /// Find the whole objects that match an Erlang match pattern
 ///
 /// Returns each matching `{key, value}` object. This is a low-level function.
-/// Most code uses `get` or `to_list` instead.
+/// Most code uses `get` or `get_pairs` instead.
 ///
 /// ## Parameters
 ///
@@ -1018,7 +1017,7 @@ pub fn match(
 ///
 /// ## Example
 ///
-/// ### Find the objects with one value <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L205-L211"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Find the objects with one value <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L210-L216"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn match_alice(
@@ -1066,7 +1065,7 @@ pub fn match_object(
 ///
 /// ## Example
 ///
-/// ### Select every value <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L213-L229"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Select every value <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L218-L234"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn select_values(
@@ -1124,7 +1123,7 @@ pub fn select(
 ///
 /// ## Example
 ///
-/// ### Save a table and load it again <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L231-L241"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Save a table and load it again <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L236-L246"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn save_and_load(
@@ -1174,7 +1173,7 @@ pub fn save_to_file(
 ///
 /// ## Example
 ///
-/// ### Save a table and load it again <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L231-L241"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Save a table and load it again <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_operations.gleam#L236-L246"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn save_and_load(
@@ -1198,72 +1197,71 @@ pub fn load_from_file(filename: String) -> Result(EtsTableRef, table.EtsError) {
   |> map_error(ffi_error_to_ets_error)
 }
 
-/// Converts an FFI error to the public `EtsError`. Each caller first handles
-/// the FFI errors that have a meaning of their own for it (`SeveralObjects`,
-/// `EmptyTable`, `EndOfTable`), so only `TableNotFound` and
-/// `InvalidOperation` arrive here.
-fn ffi_error_to_ets_error(error: EtsFfiError) -> table.EtsError {
-  case error {
-    InvalidOperation(message) -> table.OperationFailed(message)
-    _ -> table.TableNotFound
-  }
-}
-
 // Private helper functions
 
-fn decode_lookup_result(
-  table: table.Table(k, v),
-  dyn_object: Dynamic,
-) -> Result(Option(v), table.EtsError) {
-  case extract_value_from_tuple(table, dyn_object) {
-    Ok(dyn_value) -> decode_value_to_option(table, dyn_value)
-    Error(err) -> Error(err)
+fn take_error_to_ets_error(error: EtsFfiError) -> table.EtsError {
+  case error {
+    SeveralObjects(count) ->
+      create_multiple_values_error(count, "remove_all_values")
+    other -> ffi_error_to_ets_error(other)
   }
 }
 
-fn decode_take_result(
+fn get_single_value(
   table: table.Table(k, v),
-  dyn_object: Dynamic,
+  objects: List(Dynamic),
 ) -> Result(Option(v), table.EtsError) {
-  case extract_value_from_tuple(table, dyn_object) {
-    Ok(dyn_value) -> decode_value_to_option(table, dyn_value)
-    Error(err) -> Error(err)
+  case objects {
+    [] -> Ok(None)
+    [object] -> get_optional_value(table, object)
+    many -> Error(create_multiple_values_error(length(many), "get_all"))
   }
 }
 
-// The values of the objects of one key, in ETS order.
-fn decode_objects(
+fn get_optional_value(
   table: table.Table(k, v),
-  dyn_objects: List(Dynamic),
+  object: Dynamic,
+) -> Result(Option(v), table.EtsError) {
+  use value <- try(get_tuple_value(object))
+  decode_value_to_option(table, value)
+}
+
+fn parse_objects(
+  table: table.Table(k, v),
+  objects: List(Dynamic),
 ) -> Result(List(v), table.EtsError) {
-  try_map(dyn_objects, fn(dyn_object) {
-    use dyn_value <- try(extract_value_from_tuple(table, dyn_object))
-    table.decode_value(table, dyn_value)
-    |> map_error(table.DecodeError)
-  })
+  try_map(objects, parse_value(table, _))
+}
+
+fn parse_value(
+  table: table.Table(k, v),
+  object: Dynamic,
+) -> Result(v, table.EtsError) {
+  use value <- try(get_tuple_value(object))
+  table.parse_value(table, value) |> map_error(table.DecodeError)
 }
 
 // The error of `get` and `take` for a key with more than one value.
-fn several_values_error(count: Int, function: String) -> table.EtsError {
+fn create_multiple_values_error(
+  count: Int,
+  function: String,
+) -> table.EtsError {
   table.OperationFailed(
     "the key has " <> to_string(count) <> " values, use " <> function,
   )
 }
 
-fn extract_value_from_tuple(
-  _table: table.Table(k, v),
-  dyn_object: Dynamic,
-) -> Result(Dynamic, table.EtsError) {
+fn get_tuple_value(dyn_object: Dynamic) -> Result(Dynamic, table.EtsError) {
   // ETS returns tuples as {Key, Value} in Erlang
   // When decoded through Dynamic, we need to extract the second element (index 1)
   // Use decode.at to access tuple elements
   run(dyn_object, at([1], decode.dynamic))
-  |> map_error(first_decode_error)
+  |> map_error(get_first_decode_error)
 }
 
 /// A failed decode always reports at least one error. The fallback value
 /// only makes the function total.
-fn first_decode_error(errors: List(DecodeError)) -> table.EtsError {
+fn get_first_decode_error(errors: List(DecodeError)) -> table.EtsError {
   errors
   |> first
   |> unwrap(DecodeError("tuple", "failed to extract value", []))
@@ -1274,117 +1272,136 @@ fn decode_value_to_option(
   table: table.Table(k, v),
   dyn_value: Dynamic,
 ) -> Result(Option(v), table.EtsError) {
-  case table.decode_value(table, dyn_value) {
+  case table.parse_value(table, dyn_value) {
     Ok(value) -> Ok(Some(value))
-    Error(decode_err) -> Error(table.DecodeError(decode_err))
+    Error(decode_error) -> Error(table.DecodeError(decode_error))
   }
 }
 
-fn collect_all_keys(
+fn get_all_keys(
   table: table.Table(k, v),
   table_ref: EtsTableRef,
 ) -> Result(List(k), table.EtsError) {
-  case internal.first_key(table_ref) {
-    Ok(first_dyn_key) ->
-      collect_keys_from_first(table, table_ref, first_dyn_key)
+  case get_first_key(table_ref) {
+    Ok(first_dyn_key) -> get_keys_from_first(table, table_ref, first_dyn_key)
     Error(EmptyTable) -> Ok([])
-    Error(err) -> Error(ffi_error_to_ets_error(err))
+    Error(error) -> Error(ffi_error_to_ets_error(error))
   }
 }
 
-fn collect_keys_from_first(
+fn get_keys_from_first(
   table: table.Table(k, v),
   table_ref: EtsTableRef,
   first_dyn_key: Dynamic,
 ) -> Result(List(k), table.EtsError) {
-  case table.decode_key(table, first_dyn_key) {
+  case table.parse_key(table, first_dyn_key) {
     Ok(first_key) ->
-      collect_remaining_keys(table, table_ref, first_dyn_key, [first_key])
-    Error(decode_err) -> Error(table.DecodeError(decode_err))
+      get_remaining_keys(table, table_ref, first_dyn_key, [first_key])
+    Error(decode_error) -> Error(table.DecodeError(decode_error))
   }
 }
 
-fn collect_remaining_keys(
+fn get_remaining_keys(
   table: table.Table(k, v),
   table_ref: EtsTableRef,
   current_dyn_key: Dynamic,
-  acc: List(k),
+  collected: List(k),
 ) -> Result(List(k), table.EtsError) {
-  case internal.next_key(table_ref, current_dyn_key) {
-    Error(EndOfTable) -> Ok(reverse(acc))
-    // Another error comes only when a second process deletes the table
-    // during the walk.
-    next -> {
-      use next_dyn_key <- try(map_error(next, ffi_error_to_ets_error))
-      case table.decode_key(table, next_dyn_key) {
-        Ok(next_key) ->
-          collect_remaining_keys(table, table_ref, next_dyn_key, [
-            next_key,
-            ..acc
-          ])
-        Error(decode_err) -> Error(table.DecodeError(decode_err))
-      }
-    }
+  case get_next_key(table_ref, current_dyn_key) {
+    Error(EndOfTable) -> Ok(reverse(collected))
+    Error(error) -> Error(ffi_error_to_ets_error(error))
+    Ok(key) -> add_next_key(table, table_ref, key, collected)
   }
 }
 
-fn collect_all_values(
+fn add_next_key(
+  table: table.Table(k, v),
+  table_ref: EtsTableRef,
+  key: Dynamic,
+  collected: List(k),
+) -> Result(List(k), table.EtsError) {
+  use decoded <- try(
+    table.parse_key(table, key) |> map_error(table.DecodeError),
+  )
+  get_remaining_keys(table, table_ref, key, [decoded, ..collected])
+}
+
+// A key can disappear between the walk and the lookup.
+fn get_existing_values(
+  table: table.Table(k, v),
+  key: k,
+) -> Result(List(v), table.EtsError) {
+  case get_all(table, key) {
+    Ok([]) ->
+      Error(table.OperationFailed(
+        "Key disappeared during iteration (concurrent delete?)",
+      ))
+    result -> result
+  }
+}
+
+fn get_all_values(
   table: table.Table(k, v),
   table_ref: EtsTableRef,
 ) -> Result(List(v), table.EtsError) {
-  use keys_list <- try(collect_all_keys(table, table_ref))
-  collect_values_for_keys(table, keys_list, [])
+  use keys_list <- try(get_all_keys(table, table_ref))
+  get_values_for_keys(table, keys_list, [])
 }
 
-fn collect_values_for_keys(
+fn get_values_for_keys(
   table: table.Table(k, v),
   keys: List(k),
-  acc: List(v),
+  collected: List(v),
 ) -> Result(List(v), table.EtsError) {
   case keys {
-    [] -> Ok(reverse(acc))
-    [key, ..rest] -> {
-      use values <- try(get_all(table, key))
-      case values {
-        [] ->
-          Error(table.OperationFailed(
-            "Key disappeared during iteration (concurrent delete?)",
-          ))
-        _ -> collect_values_for_keys(table, rest, append(reverse(values), acc))
-      }
-    }
+    [] -> Ok(reverse(collected))
+    [key, ..rest] -> add_values_for_key(table, key, rest, collected)
   }
 }
 
-fn collect_all_pairs(
+fn add_values_for_key(
+  table: table.Table(k, v),
+  key: k,
+  rest: List(k),
+  collected: List(v),
+) -> Result(List(v), table.EtsError) {
+  use values <- try(get_existing_values(table, key))
+  get_values_for_keys(table, rest, append(reverse(values), collected))
+}
+
+fn get_all_pairs(
   table: table.Table(k, v),
   table_ref: EtsTableRef,
 ) -> Result(List(#(k, v)), table.EtsError) {
-  use keys_list <- try(collect_all_keys(table, table_ref))
-  collect_pairs_for_keys(table, keys_list, [])
+  use keys_list <- try(get_all_keys(table, table_ref))
+  get_pairs_for_keys(table, keys_list, [])
 }
 
-fn collect_pairs_for_keys(
+fn get_pairs_for_keys(
   table: table.Table(k, v),
   keys: List(k),
-  acc: List(#(k, v)),
+  collected: List(#(k, v)),
 ) -> Result(List(#(k, v)), table.EtsError) {
   case keys {
-    [] -> Ok(reverse(acc))
-    [key, ..rest] -> {
-      use values <- try(get_all(table, key))
-      case values {
-        [] ->
-          Error(table.OperationFailed(
-            "Key disappeared during iteration (concurrent delete?)",
-          ))
-        _ ->
-          collect_pairs_for_keys(
-            table,
-            rest,
-            fold(values, acc, fn(pairs, value) { [#(key, value), ..pairs] }),
-          )
-      }
-    }
+    [] -> Ok(reverse(collected))
+    [key, ..rest] -> add_pairs_for_key(table, key, rest, collected)
   }
+}
+
+fn add_pairs_for_key(
+  table: table.Table(k, v),
+  key: k,
+  rest: List(k),
+  collected: List(#(k, v)),
+) -> Result(List(#(k, v)), table.EtsError) {
+  use values <- try(get_existing_values(table, key))
+  get_pairs_for_keys(
+    table,
+    rest,
+    fold(values, collected, fn(pairs, value) { add_pair(key, pairs, value) }),
+  )
+}
+
+fn add_pair(key: k, pairs: List(#(k, v)), value: v) -> List(#(k, v)) {
+  [#(key, value), ..pairs]
 }

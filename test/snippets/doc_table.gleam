@@ -2,15 +2,15 @@
 ////
 //// The examples in the doc comments of the table module.
 
-import dream_ets/config.{create, key_string, new, value_string}
+import dream_ets/config.{create, new, set_string_key, set_string_value}
 import dream_ets/encoders.{string_decoder, string_encoder}
-import dream_ets/helpers.{new_counter, new_string_table}
+import dream_ets/helpers.{create_counter, create_string_table}
 import dream_ets/operations.{
   delete_table, get, load_from_file, save_to_file, set,
 }
 import dream_ets/table.{
-  type EtsError, type Table, decode_key, decode_value, encode_key, encode_value,
-  get_table_name, get_table_ref, new_table,
+  type EtsError, type Table, encode_key, encode_value, get_table_name,
+  get_table_ref, new_table, parse_key, parse_value,
 }
 import gleam/dynamic.{type Dynamic, string}
 import gleam/dynamic/decode.{type DecodeError}
@@ -21,13 +21,13 @@ pub fn create_tables() -> Result(#(String, String), EtsError) {
   // Create a table using the builder
   use cache <- try(
     new("doc_table_cache")
-    |> key_string()
-    |> value_string()
+    |> set_string_key()
+    |> set_string_value()
     |> create(),
   )
 
   // Or use convenience functions
-  use counter <- try(new_counter("doc_table_counts"))
+  use counter <- try(create_counter("doc_table_counts"))
 
   Ok(#(get_table_name(cache), get_table_name(counter)))
 }
@@ -36,8 +36,8 @@ pub fn typed_operations() -> Result(Option(String), EtsError) {
   // Create a string-to-string table
   use cache <- try(
     new("doc_table_typed")
-    |> key_string()
-    |> value_string()
+    |> set_string_key()
+    |> set_string_value()
     |> create(),
   )
 
@@ -59,7 +59,7 @@ pub fn same_table_after_load(
 }
 
 pub fn cache_name() -> Result(String, EtsError) {
-  use cache <- try(new_string_table("doc_table_named"))
+  use cache <- try(create_string_table("doc_table_named"))
   Ok(get_table_name(cache))
 }
 
@@ -69,7 +69,7 @@ pub fn stored_key(cache: Table(String, String)) -> Dynamic {
 }
 
 pub fn read_key(cache: Table(String, String)) -> Result(String, DecodeError) {
-  decode_key(cache, string("user:123"))
+  parse_key(cache, string("user:123"))
 }
 
 pub fn stored_value(cache: Table(String, String)) -> Dynamic {
@@ -78,7 +78,7 @@ pub fn stored_value(cache: Table(String, String)) -> Dynamic {
 }
 
 pub fn read_value(cache: Table(String, String)) -> Result(String, DecodeError) {
-  decode_value(cache, string("Alice"))
+  parse_value(cache, string("Alice"))
 }
 
 pub fn typed_view(filename: String) -> Result(Option(String), EtsError) {

@@ -11,9 +11,9 @@
 //// ```gleam
 //// import dream_ets/config.{
 ////   access, access_private, access_protected, access_public, compressed, create,
-////   key, key_string, new, read_concurrency, table_type, table_type_bag,
+////   key, new, set_read_concurrency, set_string_key, set_string_value,
+////   set_table_type, set_write_concurrency, table_type_bag,
 ////   table_type_duplicate_bag, table_type_ordered_set, table_type_set, value,
-////   value_string, write_concurrency,
 //// }
 //// ```
 ////
@@ -34,17 +34,19 @@
 import dream_ets/encoders.{
   int_decoder, int_encoder, string_decoder, string_encoder,
 }
-import dream_ets/internal.{
-  type NewTableError, NameInUse, OptionsRejected, to_dynamic,
+import dream_ets/internal/native/bindings.{
+  type NewTableError, NameInUse, OptionsRejected, create_native_table,
+  to_dynamic,
 }
 import dream_ets/table.{
   type EtsError, type Table, InvalidKey, InvalidValue, OperationFailed,
-  TableAlreadyExists,
+  TableAlreadyExists, new_table,
 }
+import dream_ets/table_reference.{type EtsTableRef}
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode.{type Decoder}
 import gleam/erlang/atom.{type Atom}
-import gleam/option.{type Option, None, Some}
+import gleam/option.{type Option, None, Some, to_result}
 import gleam/result.{map, map_error, try}
 
 /// Table configuration builder
@@ -184,15 +186,15 @@ pub fn table_type_ordered_set() -> TableType {
 ///
 /// ## Example
 ///
-/// ### Create a bag table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L230-L237"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a bag table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L231-L238"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn tag_bag() -> Result(Table(String, String), EtsError) {
 ///   // A bag keeps several different values under one key
 ///   new("doc_config_tags")
-///   |> table_type(table_type_bag())
-///   |> key_string()
-///   |> value_string()
+///   |> set_table_type(table_type_bag())
+///   |> set_string_key()
+///   |> set_string_value()
 ///   |> create()
 /// }
 /// ```
@@ -211,15 +213,15 @@ pub fn table_type_bag() -> TableType {
 ///
 /// ## Example
 ///
-/// ### Create a duplicate bag table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L239-L246"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a duplicate bag table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L240-L247"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn event_log() -> Result(Table(String, String), EtsError) {
 ///   // A duplicate bag also keeps identical values under one key
 ///   new("doc_config_events")
-///   |> table_type(table_type_duplicate_bag())
-///   |> key_string()
-///   |> value_string()
+///   |> set_table_type(table_type_duplicate_bag())
+///   |> set_string_key()
+///   |> set_string_value()
 ///   |> create()
 /// }
 /// ```
@@ -295,15 +297,15 @@ pub fn access_protected() -> Access {
 ///
 /// ## Example
 ///
-/// ### Create a private table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L248-L261"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a private table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L249-L262"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn private_scratch() -> Result(Table(String, String), EtsError) {
 ///   // Private: only the owner process can read and write
 ///   new("doc_config_scratch")
 ///   |> access(access_private())
-///   |> key_string()
-///   |> value_string()
+///   |> set_string_key()
+///   |> set_string_value()
 ///   |> create()
 /// }
 ///
@@ -328,8 +330,8 @@ pub fn access_private() -> Access {
 /// - **Table type**: `Set` - Keys are unique, fast operations
 /// - **Access**: `Public` - Any process can read/write
 /// - **Key position**: 1 (for tuple-based tables)
-/// - **Read concurrency**: `False` - Enable with `read_concurrency(True)` if needed
-/// - **Write concurrency**: `False` - Enable with `write_concurrency(True)` if needed
+/// - **Read concurrency**: `False` - Enable with `set_read_concurrency(True)` if needed
+/// - **Write concurrency**: `False` - Enable with `set_write_concurrency(True)` if needed
 /// - **Compressed**: `False` - Can reduce memory for large values
 /// - **Named table**: `True` - Table is registered by name
 ///
@@ -361,8 +363,8 @@ pub fn access_private() -> Access {
 /// ## See Also
 ///
 /// - `create()` - Create the table after configuration
-/// - `key_string()` - Set string keys
-/// - `value_string()` - Set string values
+/// - `set_string_key()` - Set string keys
+/// - `set_string_value()` - Set string values
 pub fn new(name: String) -> TableConfig(k, v) {
   TableConfig(
     name: name,
@@ -413,7 +415,7 @@ pub fn new(name: String) -> TableConfig(k, v) {
 /// - `Set`: Fastest for most operations (default)
 /// - `OrderedSet`: Slower insertions but supports ordered iteration
 /// - `Bag` / `DuplicateBag`: Rarely needed, use only for specific use cases
-pub fn table_type(
+pub fn set_table_type(
   config: TableConfig(k, v),
   type_: TableType,
 ) -> TableConfig(k, v) {
@@ -421,8 +423,8 @@ pub fn table_type(
     name,
     _,
     access,
-    read_concurrency,
-    write_concurrency,
+    set_read_concurrency,
+    set_write_concurrency,
     compressed,
     key_encoder,
     key_decoder,
@@ -434,8 +436,8 @@ pub fn table_type(
     name: name,
     table_type: type_,
     access: access,
-    read_concurrency: read_concurrency,
-    write_concurrency: write_concurrency,
+    read_concurrency: set_read_concurrency,
+    write_concurrency: set_write_concurrency,
     compressed: compressed,
     key_encoder: key_encoder,
     key_decoder: key_decoder,
@@ -485,10 +487,10 @@ pub fn access(
 ) -> TableConfig(k, v) {
   let TableConfig(
     name,
-    table_type,
+    set_table_type,
     _,
-    read_concurrency,
-    write_concurrency,
+    set_read_concurrency,
+    set_write_concurrency,
     compressed,
     key_encoder,
     key_decoder,
@@ -498,10 +500,10 @@ pub fn access(
 
   TableConfig(
     name: name,
-    table_type: table_type,
+    table_type: set_table_type,
     access: access_mode,
-    read_concurrency: read_concurrency,
-    write_concurrency: write_concurrency,
+    read_concurrency: set_read_concurrency,
+    write_concurrency: set_write_concurrency,
     compressed: compressed,
     key_encoder: key_encoder,
     key_decoder: key_decoder,
@@ -549,16 +551,16 @@ pub fn access(
 ///
 /// - **Pro**: Significantly improves concurrent read performance
 /// - **Con**: Slightly increases memory usage and write overhead
-pub fn read_concurrency(
+pub fn set_read_concurrency(
   config: TableConfig(k, v),
   enabled: Bool,
 ) -> TableConfig(k, v) {
   let TableConfig(
     name,
-    table_type,
+    set_table_type,
     access,
     _,
-    write_concurrency,
+    set_write_concurrency,
     compressed,
     key_encoder,
     key_decoder,
@@ -568,10 +570,10 @@ pub fn read_concurrency(
 
   TableConfig(
     name: name,
-    table_type: table_type,
+    table_type: set_table_type,
     access: access,
     read_concurrency: enabled,
-    write_concurrency: write_concurrency,
+    write_concurrency: set_write_concurrency,
     compressed: compressed,
     key_encoder: key_encoder,
     key_decoder: key_decoder,
@@ -624,15 +626,15 @@ pub fn read_concurrency(
 ///
 /// Write concurrency uses fine-grained locking. Best results when keys
 /// are well-distributed across the keyspace.
-pub fn write_concurrency(
+pub fn set_write_concurrency(
   config: TableConfig(k, v),
   enabled: Bool,
 ) -> TableConfig(k, v) {
   let TableConfig(
     name,
-    table_type,
+    set_table_type,
     access,
-    read_concurrency,
+    set_read_concurrency,
     _,
     compressed,
     key_encoder,
@@ -643,9 +645,9 @@ pub fn write_concurrency(
 
   TableConfig(
     name: name,
-    table_type: table_type,
+    table_type: set_table_type,
     access: access,
-    read_concurrency: read_concurrency,
+    read_concurrency: set_read_concurrency,
     write_concurrency: enabled,
     compressed: compressed,
     key_encoder: key_encoder,
@@ -701,10 +703,10 @@ pub fn compressed(
 ) -> TableConfig(k, v) {
   let TableConfig(
     name,
-    table_type,
+    set_table_type,
     access,
-    read_concurrency,
-    write_concurrency,
+    set_read_concurrency,
+    set_write_concurrency,
     _,
     key_encoder,
     key_decoder,
@@ -714,10 +716,10 @@ pub fn compressed(
 
   TableConfig(
     name: name,
-    table_type: table_type,
+    table_type: set_table_type,
     access: access,
-    read_concurrency: read_concurrency,
-    write_concurrency: write_concurrency,
+    read_concurrency: set_read_concurrency,
+    write_concurrency: set_write_concurrency,
     compressed: enabled,
     key_encoder: key_encoder,
     key_decoder: key_decoder,
@@ -762,7 +764,7 @@ pub fn compressed(
 ///
 /// For custom types, provide your own encoder/decoder:
 ///
-/// ### Use a custom key type <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L21-L22"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Use a custom key type <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L22-L23"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub type UserId {
@@ -771,7 +773,7 @@ pub fn compressed(
 ///
 /// ## See Also
 ///
-/// - `key_string()` - Convenience function for string keys
+/// - `set_string_key()` - Convenience function for string keys
 /// - `value()` - Set value encoder/decoder
 pub fn key(
   config: TableConfig(k, v),
@@ -780,10 +782,10 @@ pub fn key(
 ) -> TableConfig(k, v) {
   let TableConfig(
     name,
-    table_type,
+    set_table_type,
     access,
-    read_concurrency,
-    write_concurrency,
+    set_read_concurrency,
+    set_write_concurrency,
     compressed,
     _,
     _,
@@ -793,10 +795,10 @@ pub fn key(
 
   TableConfig(
     name: name,
-    table_type: table_type,
+    table_type: set_table_type,
     access: access,
-    read_concurrency: read_concurrency,
-    write_concurrency: write_concurrency,
+    read_concurrency: set_read_concurrency,
+    write_concurrency: set_write_concurrency,
     compressed: compressed,
     key_encoder: Some(encoder),
     key_decoder: Some(decoder),
@@ -823,7 +825,7 @@ pub fn key(
 ///
 /// ## Example
 ///
-/// ### Use a built-in value encoder <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L23-L23"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Use a built-in value encoder <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L24-L24"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// }
@@ -833,7 +835,7 @@ pub fn key(
 ///
 /// For custom types like JSON or complex structures:
 ///
-/// ### Store a custom type as JSON <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L25-L196"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Store a custom type as JSON <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L26-L197"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub type User {
@@ -844,8 +846,8 @@ pub fn key(
 ///   // Create a simple string-to-string table
 ///   use users <- try(
 ///     new("doc_config_users")
-///     |> key_string()
-///     |> value_string()
+///     |> set_string_key()
+///     |> set_string_value()
 ///     |> create(),
 ///   )
 ///
@@ -859,12 +861,12 @@ pub fn key(
 ///   // Create with custom configuration
 ///   use cache <- try(
 ///     new("doc_config_cache")
-///     |> table_type(table_type_set())
+///     |> set_table_type(table_type_set())
 ///     |> access(access_public())
-///     |> read_concurrency(True)
-///     |> write_concurrency(False)
-///     |> key_string()
-///     |> value_string()
+///     |> set_read_concurrency(True)
+///     |> set_write_concurrency(False)
+///     |> set_string_key()
+///     |> set_string_value()
 ///     |> create(),
 ///   )
 ///
@@ -877,26 +879,26 @@ pub fn key(
 ///
 /// pub fn set_table() -> Result(Table(String, String), EtsError) {
 ///   new("doc_config_set")
-///   |> table_type(table_type_set())
-///   |> key_string()
-///   |> value_string()
+///   |> set_table_type(table_type_set())
+///   |> set_string_key()
+///   |> set_string_value()
 ///   |> create()
 /// }
 ///
 /// pub fn leaderboard() -> Result(Table(String, String), EtsError) {
 ///   // Useful for leaderboards or sorted data
 ///   new("doc_config_leaderboard")
-///   |> table_type(table_type_ordered_set())
-///   |> key_string()
-///   |> value_string()
+///   |> set_table_type(table_type_ordered_set())
+///   |> set_string_key()
+///   |> set_string_value()
 ///   |> create()
 /// }
 ///
 /// pub fn public_sessions() -> Result(Table(String, String), EtsError) {
 ///   new("doc_config_sessions")
 ///   |> access(access_public())
-///   |> key_string()
-///   |> value_string()
+///   |> set_string_key()
+///   |> set_string_value()
 ///   |> create()
 /// }
 ///
@@ -904,33 +906,33 @@ pub fn key(
 ///   // Protected: only the owner can write, any process can read
 ///   new("doc_config_settings")
 ///   |> access(access_protected())
-///   |> key_string()
-///   |> value_string()
+///   |> set_string_key()
+///   |> set_string_value()
 ///   |> create()
 /// }
 ///
 /// pub fn new_users() -> Result(Table(String, String), EtsError) {
 ///   new("doc_config_new_users")
-///   |> key_string()
-///   |> value_string()
+///   |> set_string_key()
+///   |> set_string_value()
 ///   |> create()
 /// }
 ///
 /// pub fn read_heavy_cache() -> Result(Table(String, String), EtsError) {
 ///   // Optimize for many simultaneous readers
 ///   new("doc_config_read_heavy")
-///   |> read_concurrency(True)
-///   |> key_string()
-///   |> value_string()
+///   |> set_read_concurrency(True)
+///   |> set_string_key()
+///   |> set_string_value()
 ///   |> create()
 /// }
 ///
 /// pub fn write_heavy_metrics() -> Result(Table(String, String), EtsError) {
 ///   // Optimize for many simultaneous writers
 ///   new("doc_config_metrics")
-///   |> write_concurrency(True)
-///   |> key_string()
-///   |> value_string()
+///   |> set_write_concurrency(True)
+///   |> set_string_key()
+///   |> set_string_value()
 ///   |> create()
 /// }
 ///
@@ -938,8 +940,8 @@ pub fn key(
 ///   // Compress large JSON values
 ///   new("doc_config_documents")
 ///   |> compressed(True)
-///   |> key_string()
-///   |> value_string()
+///   |> set_string_key()
+///   |> set_string_value()
 ///   |> create()
 /// }
 ///
@@ -947,7 +949,7 @@ pub fn key(
 ///   // Using built-in encoders
 ///   new("doc_config_key_builtin")
 ///   |> key(string_encoder, string_decoder())
-///   |> value_string()
+///   |> set_string_value()
 ///   |> create()
 /// }
 ///
@@ -964,7 +966,7 @@ pub fn key(
 ///   use users <- try(
 ///     new("doc_config_key_custom")
 ///     |> key(encode_user_id, decode_user_id())
-///     |> value_string()
+///     |> set_string_value()
 ///     |> create(),
 ///   )
 ///   use _ <- try(set(users, UserId(7), "Ada"))
@@ -974,7 +976,7 @@ pub fn key(
 /// pub fn builtin_value_encoder() -> Result(Table(String, String), EtsError) {
 ///   // Using built-in encoders
 ///   new("doc_config_value_builtin")
-///   |> key_string()
+///   |> set_string_key()
 ///   |> value(string_encoder, string_decoder())
 ///   |> create()
 /// }
@@ -992,14 +994,14 @@ pub fn key(
 ///   use json_text <- then(decode.string)
 ///   case parse(json_text, user_from_json()) {
 ///     Ok(user) -> success(user)
-///     Error(_) -> failure(User("", 0), "User JSON")
+///     Error(reason) -> failure(User("", 0), "User JSON: " <> inspect(reason))
 ///   }
 /// }
 ///
 /// pub fn custom_value_encoder() -> Result(Option(User), EtsError) {
 ///   use users <- try(
 ///     new("doc_config_value_custom")
-///     |> key_string()
+///     |> set_string_key()
 ///     |> value(encode_user, decode_user())
 ///     |> create(),
 ///   )
@@ -1012,7 +1014,7 @@ pub fn key(
 ///
 /// ## See Also
 ///
-/// - `value_string()` - Convenience function for string values
+/// - `set_string_value()` - Convenience function for string values
 /// - `key()` - Set key encoder/decoder
 pub fn value(
   config: TableConfig(k, v),
@@ -1021,10 +1023,10 @@ pub fn value(
 ) -> TableConfig(k, v) {
   let TableConfig(
     name,
-    table_type,
+    set_table_type,
     access,
-    read_concurrency,
-    write_concurrency,
+    set_read_concurrency,
+    set_write_concurrency,
     compressed,
     key_encoder,
     key_decoder,
@@ -1034,10 +1036,10 @@ pub fn value(
 
   TableConfig(
     name: name,
-    table_type: table_type,
+    table_type: set_table_type,
     access: access,
-    read_concurrency: read_concurrency,
-    write_concurrency: write_concurrency,
+    read_concurrency: set_read_concurrency,
+    write_concurrency: set_write_concurrency,
     compressed: compressed,
     key_encoder: key_encoder,
     key_decoder: key_decoder,
@@ -1078,8 +1080,10 @@ pub fn value(
 /// ## See Also
 ///
 /// - `key()` - For custom key types
-/// - `value_string()` - For string values
-pub fn key_string(config: TableConfig(String, v)) -> TableConfig(String, v) {
+/// - `set_string_value()` - For string values
+pub fn set_string_key(
+  config: TableConfig(String, v),
+) -> TableConfig(String, v) {
   config
   |> key(string_encoder, string_decoder())
 }
@@ -1116,8 +1120,10 @@ pub fn key_string(config: TableConfig(String, v)) -> TableConfig(String, v) {
 /// ## See Also
 ///
 /// - `value()` - For custom value types
-/// - `key_string()` - For string keys
-pub fn value_string(config: TableConfig(k, String)) -> TableConfig(k, String) {
+/// - `set_string_key()` - For string keys
+pub fn set_string_value(
+  config: TableConfig(k, String),
+) -> TableConfig(k, String) {
   config
   |> value(string_encoder, string_decoder())
 }
@@ -1138,7 +1144,7 @@ pub fn value_string(config: TableConfig(k, String)) -> TableConfig(k, String) {
 ///
 /// ## Example
 ///
-/// ### Create a counter table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L196-L206"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create a counter table <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L197-L207"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn counter_table() -> Result(Int, EtsError) {
@@ -1156,12 +1162,12 @@ pub fn value_string(config: TableConfig(k, String)) -> TableConfig(k, String) {
 ///
 /// ## See Also
 ///
-/// - `helpers.new_counter()` - Even simpler counter creation
+/// - `helpers.create_counter()` - Even simpler counter creation
 /// - `helpers.increment()` - Increment counter values
 /// - `helpers.decrement()` - Decrement counter values
 pub fn counter(config: TableConfig(String, Int)) -> TableConfig(String, Int) {
   config
-  |> key_string()
+  |> set_string_key()
   |> value(int_encoder, int_decoder())
 }
 
@@ -1186,25 +1192,25 @@ pub fn counter(config: TableConfig(String, Int)) -> TableConfig(String, Int) {
 ///
 /// ## Example
 ///
-/// ### Create tables <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L208-L228"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Create tables <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_config.gleam#L209-L229"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn create_tables() -> Result(List(String), EtsError) {
 ///   // Create a simple table
 ///   use users <- try(
 ///     new("doc_config_create_users")
-///     |> key_string()
-///     |> value_string()
+///     |> set_string_key()
+///     |> set_string_value()
 ///     |> create(),
 ///   )
 ///
 ///   // Create with custom settings
 ///   use cache <- try(
 ///     new("doc_config_create_cache")
-///     |> read_concurrency(True)
-///     |> write_concurrency(True)
-///     |> key_string()
-///     |> value_string()
+///     |> set_read_concurrency(True)
+///     |> set_write_concurrency(True)
+///     |> set_string_key()
+///     |> set_string_value()
 ///     |> create(),
 ///   )
 ///
@@ -1224,57 +1230,62 @@ pub fn counter(config: TableConfig(String, Int)) -> TableConfig(String, Int) {
 /// ## See Also
 ///
 /// - `new()` - Start the builder
-/// - `key_string()` / `value_string()` - Common encoder shortcuts
+/// - `set_string_key()` / `set_string_value()` - Common encoder shortcuts
 pub fn create(config: TableConfig(k, v)) -> Result(Table(k, v), EtsError) {
-  use validated_config <- try(validate_config(config))
-  use options <- try(build_ets_options(validated_config))
-  create_table_with_options(validated_config, options)
-}
-
-// Private helper functions
-
-fn validate_config(
-  config: TableConfig(k, v),
-) -> Result(TableConfig(k, v), EtsError) {
   let TableConfig(
-    _,
+    name,
     _,
     _,
     _,
     _,
     _,
     key_encoder,
-    _key_decoder,
+    key_decoder,
     value_encoder,
     value_decoder,
   ) = config
-
-  case key_encoder {
-    None -> Error(InvalidKey)
-    Some(_) -> validate_value_encoding(config, value_encoder, value_decoder)
-  }
+  use encode_key <- try(to_result(key_encoder, InvalidKey))
+  use decode_key <- try(to_result(key_decoder, InvalidKey))
+  use encode_value <- try(to_result(value_encoder, InvalidValue))
+  use decode_value <- try(to_result(value_decoder, InvalidValue))
+  create_reference(name, build_ets_options(config))
+  |> map(new_table(_, name, encode_key, decode_key, encode_value, decode_value))
 }
 
-fn validate_value_encoding(
-  config: TableConfig(k, v),
-  value_encoder: Option(fn(v) -> Dynamic),
-  _value_decoder: Option(Decoder(v)),
-) -> Result(TableConfig(k, v), EtsError) {
-  case value_encoder {
-    None -> Error(InvalidValue)
-    Some(_) -> Ok(config)
-  }
+/// Create a native ETS table from Erlang options, for interoperation with
+/// code that manages its own reference. Prefer `create` for typed values.
+/// Only pass trusted names. Erlang interns each name as an atom.
+///
+/// ## Example
+///
+/// ### Check rejected native options <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_reference.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+///
+/// ```gleam
+/// import dream_ets/config.{create_reference}
+/// import dream_ets/table.{type EtsError}
+/// import gleam/dynamic.{string}
+/// import gleam/result.{replace}
+///
+/// pub fn validate_options() -> Result(Nil, EtsError) {
+///   create_reference("config_new_table_rejected", [string("not an option")])
+///   |> replace(Nil)
+/// }
+/// ```
+pub fn create_reference(
+  name: String,
+  options: List(Dynamic),
+) -> Result(EtsTableRef, EtsError) {
+  create_native_table(name, options)
+  |> map_error(new_table_error_to_ets_error)
 }
 
-fn build_ets_options(
-  config: TableConfig(k, v),
-) -> Result(List(Dynamic), EtsError) {
+fn build_ets_options(config: TableConfig(k, v)) -> List(Dynamic) {
   let TableConfig(
     _,
-    table_type,
+    set_table_type,
     access,
-    read_concurrency,
-    write_concurrency,
+    set_read_concurrency,
+    set_write_concurrency,
     compressed,
     _,
     _,
@@ -1282,21 +1293,21 @@ fn build_ets_options(
     _,
   ) = config
 
-  let type_option = table_type_to_atom(table_type)
+  let type_option = table_type_to_atom(set_table_type)
   let access_option = access_to_atom(access)
   let base_options = [type_option, access_option]
 
   let options_with_read =
-    add_read_concurrency_option(read_concurrency, base_options)
+    add_read_concurrency_option(set_read_concurrency, base_options)
   let options_with_write =
-    add_write_concurrency_option(write_concurrency, options_with_read)
+    add_write_concurrency_option(set_write_concurrency, options_with_read)
   let options_with_compressed =
     add_compressed_option(compressed, options_with_write)
   let options_with_named = [
     atom.create("named_table") |> atom_to_dynamic,
     ..options_with_compressed
   ]
-  Ok(options_with_named)
+  options_with_named
 }
 
 fn table_type_to_atom(table_type: TableType) -> Dynamic {
@@ -1353,33 +1364,6 @@ fn create_concurrency_tuple(option_name: String, value: Bool) -> Dynamic {
 
 fn atom_to_dynamic(a: Atom) -> Dynamic {
   to_dynamic(a)
-}
-
-fn create_table_with_options(
-  config: TableConfig(k, v),
-  options: List(Dynamic),
-) -> Result(Table(k, v), EtsError) {
-  let TableConfig(
-    name,
-    _,
-    _,
-    _,
-    _,
-    _,
-    key_encoder,
-    key_decoder,
-    value_encoder,
-    value_decoder,
-  ) = config
-
-  let assert Some(encoder_k) = key_encoder
-  let assert Some(decoder_k) = key_decoder
-  let assert Some(encoder_v) = value_encoder
-  let assert Some(decoder_v) = value_decoder
-
-  internal.new_table(name, options)
-  |> map(table.new_table(_, name, encoder_k, decoder_k, encoder_v, decoder_v))
-  |> map_error(new_table_error_to_ets_error)
 }
 
 fn new_table_error_to_ets_error(error: NewTableError) -> EtsError {

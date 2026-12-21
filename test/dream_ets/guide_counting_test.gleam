@@ -6,7 +6,7 @@
 import dream_ets/encoders.{
   int_decoder, int_encoder, string_decoder, string_encoder,
 }
-import dream_ets/helpers.{new_counter, new_string_table}
+import dream_ets/helpers.{create_counter, create_string_table}
 import dream_ets/operations.{get, set}
 import dream_ets/table.{DecodeError, OperationFailed, get_table_ref, new_table}
 import dream_test/matchers.{be_equal, or_fail_with, should}
@@ -35,7 +35,7 @@ pub fn tests() -> TestSuite {
     }),
     it("step 2: the readers give the output that the guide shows", fn() {
       // Arrange
-      let assert Ok(views) = new_counter("guide_count_readers")
+      let assert Ok(views) = create_counter("guide_count_readers")
       let assert Ok(_) = helpers.increment(views, "/about")
       let assert Ok(_) = helpers.increment(views, "/")
       let assert Ok(_) = helpers.increment(views, "/")
@@ -57,7 +57,7 @@ pub fn tests() -> TestSuite {
       "step 5: spend and refund_one give the output that the guide shows",
       fn() {
         // Arrange
-        let assert Ok(spent) = new_counter("guide_count_quota")
+        let assert Ok(spent) = create_counter("guide_count_quota")
 
         // Act
         let first = spend(spent, "user:1", 30)
@@ -77,7 +77,7 @@ pub fn tests() -> TestSuite {
     ),
     it("step 5: a refused spend gives its credits back", fn() {
       // Arrange
-      let assert Ok(spent) = new_counter("guide_count_give_back")
+      let assert Ok(spent) = create_counter("guide_count_give_back")
       let assert Ok(_) = spend(spent, "user:1", 30)
       let assert Error(_) = spend(spent, "user:1", 80)
 
@@ -92,7 +92,7 @@ pub fn tests() -> TestSuite {
     }),
     it("step 5: a refused spend never reports fewer than 0 credits", fn() {
       // Arrange
-      let assert Ok(spent) = new_counter("guide_count_left_zero")
+      let assert Ok(spent) = create_counter("guide_count_left_zero")
       let assert Ok(Nil) = set(spent, "user:1", 120)
 
       // Act
@@ -143,7 +143,7 @@ pub fn tests() -> TestSuite {
     }),
     it("failures: increment on a value that is not an Int is refused", fn() {
       // Arrange
-      let assert Ok(names) = new_string_table("guide_count_not_int")
+      let assert Ok(names) = create_string_table("guide_count_not_int")
       let assert Ok(Nil) = set(names, "/", "many")
       let counts =
         new_table(

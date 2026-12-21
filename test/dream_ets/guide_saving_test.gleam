@@ -2,8 +2,10 @@
 //// (docs/guides/saving-to-disk.md). Each test runs a snippet and asserts
 //// the exact value that the guide shows.
 
-import dream_ets/config.{access_protected, create, key_string, new, value_string}
-import dream_ets/helpers.{increment, new_counter, new_string_table}
+import dream_ets/config.{
+  access_protected, create, new, set_string_key, set_string_value,
+}
+import dream_ets/helpers.{create_counter, create_string_table, increment}
 import dream_ets/operations.{get, save_to_file, set}
 import dream_ets/table.{DecodeError, OperationFailed, TableNotFound}
 import dream_test/matchers.{be_equal, or_fail_with, should}
@@ -40,8 +42,8 @@ pub fn tests() -> TestSuite {
           let assert Ok(settings) =
             new(name)
             |> config.access(access_protected())
-            |> key_string()
-            |> value_string()
+            |> set_string_key()
+            |> set_string_value()
             |> create()
           save_to_file(settings, path)
         })
@@ -62,7 +64,7 @@ pub fn tests() -> TestSuite {
       let path = "build/guide_saving_replace.ets"
       let assert Ok(Ok(Nil)) =
         run(fn() {
-          let assert Ok(settings) = new_string_table(name)
+          let assert Ok(settings) = create_string_table(name)
           let assert Ok(Nil) = set(settings, "theme", "dark")
           let assert Ok(Nil) = save_to_file(settings, path)
           let assert Ok(Nil) = set(settings, "theme", "light")
@@ -191,7 +193,7 @@ pub fn tests() -> TestSuite {
       let path = "build/guide_saving_wrong_types.ets"
       let assert Ok(Ok(Nil)) =
         run(fn() {
-          let assert Ok(counts) = new_counter(name)
+          let assert Ok(counts) = create_counter(name)
           let assert Ok(_) = increment(counts, "theme")
           save_to_file(counts, path)
         })

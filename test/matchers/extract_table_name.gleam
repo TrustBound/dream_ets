@@ -1,6 +1,9 @@
 //// Custom matcher to extract table name from a Table.
 
-import dream_ets/table.{type EtsError, type Table, get_table_name}
+import dream_errors.{get_message}
+import dream_ets/table.{
+  type EtsError, type Table, ets_error_to_error, get_table_name,
+}
 import dream_test/types.{
   type MatchResult, AssertionFailure, CustomMatcherFailure, MatchFailed, MatchOk,
 }
@@ -17,12 +20,12 @@ pub fn extract_table_name(
   }
 }
 
-fn table_creation_failed(_error: EtsError) -> MatchResult(String) {
+fn table_creation_failed(error: EtsError) -> MatchResult(String) {
   MatchFailed(AssertionFailure(
     operator: "extract_table_name",
     message: "Expected Ok result but got Error",
     payload: Some(CustomMatcherFailure(
-      actual: "Error(...)",
+      actual: get_message(ets_error_to_error(error)),
       description: "Table creation failed",
     )),
   ))

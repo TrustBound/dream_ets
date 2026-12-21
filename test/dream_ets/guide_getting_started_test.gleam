@@ -3,10 +3,10 @@
 //// the exact value that the guide shows.
 
 import dream_ets/config.{
-  access, access_private, create, key_string, new, value, value_string,
+  access, access_private, create, new, set_string_key, set_string_value, value,
 }
 import dream_ets/encoders.{string_decoder}
-import dream_ets/helpers.{new_string_table}
+import dream_ets/helpers.{create_string_table}
 import dream_ets/operations.{delete_table, get, set}
 import dream_ets/table.{InvalidValue, TableAlreadyExists, TableNotFound}
 import dream_test/matchers.{be_equal, or_fail_with, should}
@@ -36,7 +36,7 @@ pub fn tests() -> TestSuite {
     }),
     it("step 1: get returns None for a key that is not stored", fn() {
       // Arrange
-      let assert Ok(names) = new_string_table("guide_gs_missing_key")
+      let assert Ok(names) = create_string_table("guide_gs_missing_key")
 
       // Act
       let name = get(names, "user:2")
@@ -49,10 +49,10 @@ pub fn tests() -> TestSuite {
     }),
     it("step 1: a second table with the same name is refused", fn() {
       // Arrange
-      let assert Ok(_) = new_string_table("guide_gs_same_name")
+      let assert Ok(_) = create_string_table("guide_gs_same_name")
 
       // Act
-      let second = new_string_table("guide_gs_same_name")
+      let second = create_string_table("guide_gs_same_name")
 
       // Assert
       second
@@ -62,7 +62,7 @@ pub fn tests() -> TestSuite {
     }),
     it("step 2: three processes write to one table", fn() {
       // Arrange
-      let assert Ok(names) = new_string_table("guide_gs_share")
+      let assert Ok(names) = create_string_table("guide_gs_share")
 
       // Act
       let keys = write_from_three_processes(names)
@@ -110,7 +110,7 @@ pub fn tests() -> TestSuite {
     }),
     it("failures: describe_lookup finds a stored name", fn() {
       // Arrange
-      let assert Ok(names) = new_string_table("guide_gs_describe_found")
+      let assert Ok(names) = create_string_table("guide_gs_describe_found")
       let assert Ok(Nil) = set(names, "user:1", "Alice")
 
       // Act
@@ -124,7 +124,7 @@ pub fn tests() -> TestSuite {
     }),
     it("failures: describe_lookup reports a missing key", fn() {
       // Arrange
-      let assert Ok(names) = new_string_table("guide_gs_describe_missing")
+      let assert Ok(names) = create_string_table("guide_gs_describe_missing")
 
       // Act
       let message = describe_lookup(names, "user:2")
@@ -137,7 +137,7 @@ pub fn tests() -> TestSuite {
     }),
     it("failures: describe_lookup reports a deleted table", fn() {
       // Arrange
-      let assert Ok(names) = new_string_table("guide_gs_describe_deleted")
+      let assert Ok(names) = create_string_table("guide_gs_describe_deleted")
       let assert Ok(Nil) = delete_table(names)
 
       // Act
@@ -154,7 +154,7 @@ pub fn tests() -> TestSuite {
       // This encoder stores an Int, but the decoder wants a String
       let assert Ok(names) =
         new("guide_gs_describe_decode")
-        |> key_string()
+        |> set_string_key()
         |> value(fn(_name: String) { int(7) }, string_decoder())
         |> create()
       let assert Ok(Nil) = set(names, "user:1", "Alice")
@@ -173,8 +173,8 @@ pub fn tests() -> TestSuite {
       let assert Ok(names) =
         new("guide_gs_describe_private")
         |> access(access_private())
-        |> key_string()
-        |> value_string()
+        |> set_string_key()
+        |> set_string_value()
         |> create()
 
       // Act
@@ -192,7 +192,7 @@ pub fn tests() -> TestSuite {
       // Act
       let created =
         new("guide_gs_no_value")
-        |> key_string()
+        |> set_string_key()
         |> create()
 
       // Assert

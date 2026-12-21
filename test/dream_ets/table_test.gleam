@@ -2,12 +2,12 @@
 
 import dream_errors.{Conflict, Failed, Invalid, NotFound}
 import dream_ets/encoders.{string_decoder, string_encoder}
-import dream_ets/helpers.{new_counter, new_string_table}
+import dream_ets/helpers.{create_counter, create_string_table}
 import dream_ets/operations.{get, set}
 import dream_ets/table.{
   InvalidKey, InvalidValue, OperationFailed, TableAlreadyExists, TableNotFound,
-  decode_key, decode_value, encode_key, encode_value, ets_error_to_error,
-  get_table_name, get_table_ref, new_table,
+  encode_key, encode_value, ets_error_to_error, get_table_name, get_table_ref,
+  new_table, parse_key, parse_value,
 }
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
@@ -21,12 +21,11 @@ pub fn tests() -> TestSuite {
   describe("dream_ets/table", [
     group("reaching the table of ETS", [
       it("gives a reference that reaches the objects of the table", fn() {
-        // Arrange
+        // Act
         let result = {
-          use strings <- result.try(new_string_table("table_ref"))
+          use strings <- result.try(create_string_table("table_ref"))
           use _ <- result.try(set(strings, "key1", "value1"))
 
-          // Act
           let copy =
             new_table(
               get_table_ref(strings),
@@ -49,7 +48,7 @@ pub fn tests() -> TestSuite {
     group("reading the name of a table", [
       it("returns the name of the table", fn() {
         // Arrange
-        let created = new_string_table("table_name")
+        let created = create_string_table("table_name")
 
         // Act
         let result = created |> result.map(get_table_name)
@@ -64,7 +63,7 @@ pub fn tests() -> TestSuite {
     group("encode_key", [
       it("encodes a key with the key encoder of the table", fn() {
         // Arrange
-        let created = new_string_table("table_encode_key")
+        let created = create_string_table("table_encode_key")
 
         // Act
         let result = created |> result.map(encode_key(_, "key1"))
@@ -79,12 +78,12 @@ pub fn tests() -> TestSuite {
     group("decode_key", [
       it("decodes a key with the key decoder of the table", fn() {
         // Arrange
-        let created = new_string_table("table_decode_key")
+        let created = create_string_table("table_decode_key")
 
         // Act
         let result =
           created
-          |> result.map(decode_key(_, string("key1")))
+          |> result.map(parse_key(_, string("key1")))
 
         // Assert
         result
@@ -94,12 +93,12 @@ pub fn tests() -> TestSuite {
       }),
       it("returns the first decode error for a key of another type", fn() {
         // Arrange
-        let created = new_string_table("table_decode_key_error")
+        let created = create_string_table("table_decode_key_error")
 
         // Act
         let result =
           created
-          |> result.map(decode_key(_, int(1)))
+          |> result.map(parse_key(_, int(1)))
 
         // Assert
         result
@@ -111,7 +110,7 @@ pub fn tests() -> TestSuite {
     group("encode_value", [
       it("encodes a value with the value encoder of the table", fn() {
         // Arrange
-        let created = new_counter("table_encode_value")
+        let created = create_counter("table_encode_value")
 
         // Act
         let result = created |> result.map(encode_value(_, 42))
@@ -126,12 +125,12 @@ pub fn tests() -> TestSuite {
     group("decode_value", [
       it("decodes a value with the value decoder of the table", fn() {
         // Arrange
-        let created = new_counter("table_decode_value")
+        let created = create_counter("table_decode_value")
 
         // Act
         let result =
           created
-          |> result.map(decode_value(_, int(42)))
+          |> result.map(parse_value(_, int(42)))
 
         // Assert
         result
@@ -141,12 +140,12 @@ pub fn tests() -> TestSuite {
       }),
       it("returns the first decode error for a value of another type", fn() {
         // Arrange
-        let created = new_counter("table_decode_value_error")
+        let created = create_counter("table_decode_value_error")
 
         // Act
         let result =
           created
-          |> result.map(decode_value(_, string("x")))
+          |> result.map(parse_value(_, string("x")))
 
         // Assert
         result
@@ -158,7 +157,7 @@ pub fn tests() -> TestSuite {
     group("new_table", [
       it("builds a table with the given name", fn() {
         // Arrange
-        let created = new_string_table("table_new_table")
+        let created = create_string_table("table_new_table")
 
         // Act
         let result =

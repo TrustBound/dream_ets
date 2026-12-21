@@ -3,8 +3,8 @@
 //// Creates every table of a program in one place, at start-up, and passes
 //// them to the code that uses them.
 
-import dream_ets/config.{create, key_string, new, value_string}
-import dream_ets/helpers.{increment, new_counter}
+import dream_ets/config.{create, new, set_string_key, set_string_value}
+import dream_ets/helpers.{create_counter, increment}
 import dream_ets/operations.{get}
 import dream_ets/table.{type EtsError, type Table}
 import gleam/int.{to_string}
@@ -20,11 +20,11 @@ pub type Tables {
 pub fn create_tables() -> Result(Tables, EtsError) {
   use names <- try(
     new("app_user_names")
-    |> key_string()
-    |> value_string()
+    |> set_string_key()
+    |> set_string_value()
     |> create(),
   )
-  use page_views <- try(new_counter("app_page_views"))
+  use page_views <- try(create_counter("app_page_views"))
   Ok(Tables(names: names, page_views: page_views))
 }
 

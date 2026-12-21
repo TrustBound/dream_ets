@@ -1,13 +1,13 @@
 //// Tests for `dream_ets/helpers`: the table functions and the counter
 //// functions.
 
-import dream_ets/config.{create, new, table_type, table_type_bag}
+import dream_ets/config.{create, new, set_table_type, table_type_bag}
 import dream_ets/encoders.{
   int_decoder, int_encoder, string_decoder, string_encoder,
 }
 import dream_ets/helpers.{
-  decrement, decrement_by, increment, increment_by, new_counter,
-  new_string_table,
+  add_to_counter, create_counter, create_string_table, decrement, increment,
+  remove_from_counter,
 }
 import dream_ets/operations.{get, set}
 import dream_ets/table.{
@@ -35,7 +35,7 @@ pub fn tests() -> TestSuite {
         let name = "counter_new_name"
 
         // Act
-        let result = new_counter(name)
+        let result = create_counter(name)
 
         // Assert
         result
@@ -50,7 +50,7 @@ pub fn tests() -> TestSuite {
 
         // Act
         let result =
-          new_counter(name)
+          create_counter(name)
           |> result.map(table_info(_, "type"))
 
         // Assert
@@ -65,7 +65,7 @@ pub fn tests() -> TestSuite {
 
         // Act
         let result = {
-          use counter <- result.try(new_counter(name))
+          use counter <- result.try(create_counter(name))
           use _ <- result.try(set(counter, "hits", 12))
           get(counter, "hits")
         }
@@ -83,7 +83,7 @@ pub fn tests() -> TestSuite {
         let name = "helpers_string_name"
 
         // Act
-        let result = new_string_table(name)
+        let result = create_string_table(name)
 
         // Assert
         result
@@ -98,7 +98,7 @@ pub fn tests() -> TestSuite {
 
         // Act
         let result = {
-          use strings <- result.try(new_string_table(name))
+          use strings <- result.try(create_string_table(name))
           use _ <- result.try(set(strings, "key", "value"))
           get(strings, "key")
         }
@@ -115,8 +115,8 @@ pub fn tests() -> TestSuite {
 
         // Act
         let result = {
-          use _first <- result.try(new_string_table(name))
-          new_string_table(name)
+          use _first <- result.try(create_string_table(name))
+          create_string_table(name)
         }
 
         // Assert
@@ -128,11 +128,10 @@ pub fn tests() -> TestSuite {
     ]),
     group("increment", [
       it("returns 1 for a new key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use counter <- result.try(new_counter("counter_inc_new"))
+          use counter <- result.try(create_counter("counter_inc_new"))
 
-          // Act
           increment(counter, "new_key")
         }
 
@@ -143,11 +142,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should start the count at 1")
       }),
       it("stores 1 for a new key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use counter <- result.try(new_counter("counter_inc_stored"))
+          use counter <- result.try(create_counter("counter_inc_stored"))
 
-          // Act
           use _ <- result.try(increment(counter, "new_key"))
           get(counter, "new_key")
         }
@@ -159,12 +157,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should store 1")
       }),
       it("adds 1 to an existing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use counter <- result.try(new_counter("counter_inc_existing"))
+          use counter <- result.try(create_counter("counter_inc_existing"))
           use _ <- result.try(set(counter, "key1", 5))
 
-          // Act
           increment(counter, "key1")
         }
 
@@ -175,11 +172,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should increment 5 to 6")
       }),
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_counter("deleted_increment"))
 
-          // Act
           increment(deleted, "hits")
         }
 
@@ -194,13 +190,12 @@ pub fn tests() -> TestSuite {
     ]),
     group("increment_by", [
       it("adds the amount to an existing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use counter <- result.try(new_counter("counter_inc_by"))
+          use counter <- result.try(create_counter("counter_inc_by"))
           use _ <- result.try(set(counter, "score", 10))
 
-          // Act
-          increment_by(counter, "score", 5)
+          add_to_counter(counter, "score", 5)
         }
 
         // Assert
@@ -210,12 +205,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should add 5 to 10")
       }),
       it("starts a new key at the amount", fn() {
-        // Arrange
+        // Act
         let result = {
-          use counter <- result.try(new_counter("counter_inc_by_new"))
+          use counter <- result.try(create_counter("counter_inc_by_new"))
 
-          // Act
-          increment_by(counter, "score", 5)
+          add_to_counter(counter, "score", 5)
         }
 
         // Assert
@@ -227,12 +221,11 @@ pub fn tests() -> TestSuite {
     ]),
     group("decrement", [
       it("subtracts 1 from an existing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use counter <- result.try(new_counter("counter_dec_existing"))
+          use counter <- result.try(create_counter("counter_dec_existing"))
           use _ <- result.try(set(counter, "key1", 10))
 
-          // Act
           decrement(counter, "key1")
         }
 
@@ -243,11 +236,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should decrement 10 to 9")
       }),
       it("returns -1 for a new key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use counter <- result.try(new_counter("counter_dec_new"))
+          use counter <- result.try(create_counter("counter_dec_new"))
 
-          // Act
           decrement(counter, "new_key")
         }
 
@@ -258,11 +250,10 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should start the count at -1")
       }),
       it("returns TableNotFound for a deleted table", fn() {
-        // Arrange
+        // Act
         let result = {
           use deleted <- result.try(deleted_counter("deleted_decrement"))
 
-          // Act
           decrement(deleted, "hits")
         }
 
@@ -277,13 +268,12 @@ pub fn tests() -> TestSuite {
     ]),
     group("decrement_by", [
       it("subtracts the amount from an existing key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use counter <- result.try(new_counter("counter_dec_by"))
+          use counter <- result.try(create_counter("counter_dec_by"))
           use _ <- result.try(set(counter, "score", 20))
 
-          // Act
-          decrement_by(counter, "score", 7)
+          remove_from_counter(counter, "score", 7)
         }
 
         // Assert
@@ -293,12 +283,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should subtract 7 from 20")
       }),
       it("starts a new key at the negative amount", fn() {
-        // Arrange
+        // Act
         let result = {
-          use counter <- result.try(new_counter("counter_dec_by_new"))
+          use counter <- result.try(create_counter("counter_dec_by_new"))
 
-          // Act
-          decrement_by(counter, "score", 7)
+          remove_from_counter(counter, "score", 7)
         }
 
         // Assert
@@ -308,12 +297,11 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should start the count at -7")
       }),
       it("stores the negative amount for a new key", fn() {
-        // Arrange
+        // Act
         let result = {
-          use counter <- result.try(new_counter("counter_dec_by_new_stored"))
+          use counter <- result.try(create_counter("counter_dec_by_new_stored"))
 
-          // Act
-          use _ <- result.try(decrement_by(counter, "score", 7))
+          use _ <- result.try(remove_from_counter(counter, "score", 7))
           get(counter, "score")
         }
 
@@ -326,14 +314,13 @@ pub fn tests() -> TestSuite {
     ]),
     group("concurrent callers", [
       it("increment from 10 processes, 1000 times each, gives 10000", fn() {
-        // Arrange
+        // Act
         let result = {
           use counter <- result.try(
-            new_counter("counter_concurrent_increment")
+            create_counter("counter_concurrent_increment")
             |> result.replace_error("create failed"),
           )
 
-          // Act
           use _ <- result.try(
             run_each(10, fn(_) {
               repeat(1000, fn() { increment(counter, "hits") })
@@ -350,17 +337,16 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should lose no increment")
       }),
       it("increment_by 3 from 10 processes, 1000 times each, gives 30000", fn() {
-        // Arrange
+        // Act
         let result = {
           use counter <- result.try(
-            new_counter("counter_concurrent_increment_by")
+            create_counter("counter_concurrent_increment_by")
             |> result.replace_error("create failed"),
           )
 
-          // Act
           use _ <- result.try(
             run_each(10, fn(_) {
-              repeat(1000, fn() { increment_by(counter, "hits", 3) })
+              repeat(1000, fn() { add_to_counter(counter, "hits", 3) })
             }),
           )
           get(counter, "hits")
@@ -374,14 +360,13 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should lose no increment_by")
       }),
       it("decrement from 10 processes, 1000 times each, gives -10000", fn() {
-        // Arrange
+        // Act
         let result = {
           use counter <- result.try(
-            new_counter("counter_concurrent_decrement")
+            create_counter("counter_concurrent_decrement")
             |> result.replace_error("create failed"),
           )
 
-          // Act
           use _ <- result.try(
             run_each(10, fn(_) {
               repeat(1000, fn() { decrement(counter, "hits") })
@@ -400,17 +385,16 @@ pub fn tests() -> TestSuite {
       it(
         "decrement_by 3 from 10 processes, 1000 times each, gives -30000",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use counter <- result.try(
-              new_counter("counter_concurrent_decrement_by")
+              create_counter("counter_concurrent_decrement_by")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             use _ <- result.try(
               run_each(10, fn(_) {
-                repeat(1000, fn() { decrement_by(counter, "hits", 3) })
+                repeat(1000, fn() { remove_from_counter(counter, "hits", 3) })
               }),
             )
             get(counter, "hits")
@@ -427,14 +411,13 @@ pub fn tests() -> TestSuite {
       it(
         "5 processes that increment_by 3 and 5 that decrement give 10000",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use counter <- result.try(
-              new_counter("counter_concurrent_mixed")
+              create_counter("counter_concurrent_mixed")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             use _ <- result.try(
               run_each(10, fn(index) {
                 repeat(1000, fn() { mixed_step(counter, index) })
@@ -456,13 +439,12 @@ pub fn tests() -> TestSuite {
       it(
         "increment_by returns DecodeError for a value that is not an Int",
         fn() {
-          // Arrange
+          // Act
           let result = {
-            use names <- result.try(new_string_table("counter_not_int_error"))
+            use names <- result.try(create_string_table("counter_not_int_error"))
             use _ <- result.try(set(names, "hits", "many"))
 
-            // Act
-            increment_by(int_view(names), "hits", 5)
+            add_to_counter(int_view(names), "hits", 5)
           }
 
           // Assert
@@ -475,13 +457,12 @@ pub fn tests() -> TestSuite {
         },
       ),
       it("decrement_by refuses and keeps a value that is not an Int", fn() {
-        // Arrange
+        // Act
         let result = {
-          use names <- result.try(new_string_table("counter_not_int_kept"))
+          use names <- result.try(create_string_table("counter_not_int_kept"))
           use _ <- result.try(set(names, "hits", "many"))
 
-          // Act
-          let refused = decrement_by(int_view(names), "hits", 5)
+          let refused = remove_from_counter(int_view(names), "hits", 5)
           Ok(#(refused, get(names, "hits")))
         }
 
@@ -497,17 +478,16 @@ pub fn tests() -> TestSuite {
         |> or_fail_with("Should not change the value")
       }),
       it("increment returns OperationFailed for a bag table", fn() {
-        // Arrange
+        // Act
         let result = {
           use counter <- result.try(
             new("counter_bag_refused")
             |> config.counter()
-            |> table_type(table_type_bag())
+            |> set_table_type(table_type_bag())
             |> create(),
           )
           use _ <- result.try(set(counter, "hits", 1))
 
-          // Act
           increment(counter, "hits")
         }
 
@@ -522,14 +502,13 @@ pub fn tests() -> TestSuite {
       it(
         "increment returns OperationFailed for a protected table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use counter <- result.try(
               protected_counter("refused_increment")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             run(fn() { increment(counter, "hits") })
           }
 
@@ -545,15 +524,14 @@ pub fn tests() -> TestSuite {
       it(
         "increment_by returns OperationFailed for a protected table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use counter <- result.try(
               protected_counter("refused_increment_by")
               |> result.replace_error("create failed"),
             )
 
-            // Act
-            run(fn() { increment_by(counter, "hits", 5) })
+            run(fn() { add_to_counter(counter, "hits", 5) })
           }
 
           // Assert
@@ -568,14 +546,13 @@ pub fn tests() -> TestSuite {
       it(
         "decrement returns OperationFailed for a protected table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use counter <- result.try(
               protected_counter("refused_decrement")
               |> result.replace_error("create failed"),
             )
 
-            // Act
             run(fn() { decrement(counter, "hits") })
           }
 
@@ -591,15 +568,14 @@ pub fn tests() -> TestSuite {
       it(
         "decrement_by returns OperationFailed for a protected table of another process",
         fn() {
-          // Arrange
+          // Act
           let result = {
             use counter <- result.try(
               protected_counter("refused_decrement_by")
               |> result.replace_error("create failed"),
             )
 
-            // Act
-            run(fn() { decrement_by(counter, "hits", 5) })
+            run(fn() { remove_from_counter(counter, "hits", 5) })
           }
 
           // Assert
@@ -622,7 +598,7 @@ fn mixed_step(
   index: Int,
 ) -> Result(Int, EtsError) {
   case index % 2 == 0 {
-    True -> increment_by(counter, "hits", 3)
+    True -> add_to_counter(counter, "hits", 3)
     False -> decrement(counter, "hits")
   }
 }

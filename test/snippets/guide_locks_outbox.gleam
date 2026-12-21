@@ -4,18 +4,19 @@
 //// key, and a sender takes them all at once.
 
 import dream_ets/config.{
-  create, key_string, new, table_type, table_type_duplicate_bag, value_string,
+  create, new, set_string_key, set_string_value, set_table_type,
+  table_type_duplicate_bag,
 }
-import dream_ets/operations.{set, take_all}
+import dream_ets/operations.{remove_all_values, set}
 import dream_ets/table.{type EtsError, type Table}
 import gleam/result.{try}
 
 pub fn create_outbox(name: String) -> Result(Table(String, String), EtsError) {
   new(name)
   // One key can hold many values, also identical ones
-  |> table_type(table_type_duplicate_bag())
-  |> key_string()
-  |> value_string()
+  |> set_table_type(table_type_duplicate_bag())
+  |> set_string_key()
+  |> set_string_value()
   |> create()
 }
 
@@ -34,7 +35,7 @@ pub fn take_messages(
   outbox: Table(String, String),
   user_id: String,
 ) -> Result(List(String), EtsError) {
-  take_all(outbox, user_id)
+  remove_all_values(outbox, user_id)
 }
 
 pub fn three_messages_for_ada() -> Result(List(String), EtsError) {

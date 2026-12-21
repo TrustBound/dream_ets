@@ -2,7 +2,7 @@
 ////
 //// Example snippet showing how to store custom types using JSON strings.
 
-import dream_ets/config.{create, key_string, new, value}
+import dream_ets/config.{create, new, set_string_key, value}
 import dream_ets/operations.{get, set}
 import dream_ets/table.{type EtsError, OperationFailed}
 import gleam/dynamic.{type Dynamic}
@@ -19,7 +19,7 @@ pub type User {
 pub fn store_custom_type() -> Result(String, EtsError) {
   use users <- try(
     new("users")
-    |> key_string()
+    |> set_string_key()
     |> value(encode_user, decode_user())
     |> create(),
   )

@@ -4,7 +4,8 @@
 //// only, even when workers claim at the same time.
 
 import dream_ets/config.{
-  create, key_string, new, table_type, table_type_ordered_set, value_string,
+  create, new, set_string_key, set_string_value, set_table_type,
+  table_type_ordered_set,
 }
 import dream_ets/operations.{keys, set, take}
 import dream_ets/table.{type EtsError, type Table}
@@ -14,9 +15,9 @@ import gleam/result.{try}
 pub fn create_queue(name: String) -> Result(Table(String, String), EtsError) {
   new(name)
   // Keys stay sorted, so the oldest job id comes first
-  |> table_type(table_type_ordered_set())
-  |> key_string()
-  |> value_string()
+  |> set_table_type(table_type_ordered_set())
+  |> set_string_key()
+  |> set_string_value()
   |> create()
 }
 

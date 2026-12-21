@@ -2,7 +2,7 @@
 //// runs. Each test checks the exact result of one snippet.
 
 import dream_errors.{NotFound}
-import dream_ets/helpers.{new_string_table}
+import dream_ets/helpers.{create_string_table}
 import dream_ets/operations.{delete_table}
 import dream_ets/table.{TableNotFound}
 import dream_test/matchers.{be_equal, or_fail_with, should}
@@ -53,7 +53,7 @@ pub fn tests() -> TestSuite {
     }),
     it("reports a lookup in a deleted table as a missing table", fn() {
       // Arrange
-      let assert Ok(users) = new_string_table("doc_to_error_users")
+      let assert Ok(users) = create_string_table("doc_to_error_users")
       let assert Ok(Nil) = delete_table(users)
 
       // Act

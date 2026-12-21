@@ -2,8 +2,8 @@
 ////
 //// Compares member plus set (a race condition) with insert_new (atomic).
 
-import dream_ets/helpers.{new_string_table}
-import dream_ets/operations.{insert_new, member, set}
+import dream_ets/helpers.{create_string_table}
+import dream_ets/operations.{add_if_absent, member, set}
 import dream_ets/table.{type EtsError, type Table}
 import gleam/result.{replace, try}
 
@@ -26,11 +26,11 @@ pub fn insert_if_missing(
   key: String,
   value: String,
 ) -> Result(Bool, EtsError) {
-  insert_new(users, key, value)
+  add_if_absent(users, key, value)
 }
 
 pub fn insert_twice_each_way() -> Result(List(Bool), EtsError) {
-  use users <- try(new_string_table("doc_insert_new_race"))
+  use users <- try(create_string_table("doc_insert_new_race"))
   use first_member <- try(insert_if_missing_with_member(users, "alice", "Alice"))
   use second_member <- try(insert_if_missing_with_member(
     users,

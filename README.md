@@ -32,7 +32,7 @@ Keys and values have types, and a table starts from a few lines of config. [Read
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | 🔒 **Typed keys and values** | `String`, `Int`, `Float` and `Bool` built in, and an encoder and a decoder for your own types                                       |
 | ✅ **Errors as values**      | Every function returns `Result(_, EtsError)`: `TableNotFound`, `DecodeError` and four more                                          |
-| 🧱 **Builder config**        | Chain `config.new`, `config.key_string`, `config.value_string` and `config.create` in a pipe; the order of settings does not matter |
+| 🧱 **Builder config**        | Chain `config.new`, `config.set_string_key`, `config.set_string_value` and `config.create` in a pipe; the order of settings does not matter |
 | 🗂️ **Four table types**      | `set`, `ordered_set`, `bag` and `duplicate_bag`, as in ETS                                                                          |
 | 🧩 **Shared errors**         | `table.ets_error_to_error` maps an `EtsError` to `dream_errors.Error`, the error type of the Dream packages                        |
 
@@ -42,9 +42,9 @@ One atomic call for each job, so many processes can share a table without a race
 
 | Feature            | What you get                                                                                    |
 | ------------------ | ----------------------------------------------------------------------------------------------- |
-| 🔢 **Counters**    | `increment`, `increment_by`, `decrement` and `decrement_by` change one key in one ETS operation |
-| 🚪 **Locks**       | `insert_new` lets only one process win a key                                                    |
-| 📬 **Work queues** | `take` and `take_all` give each message to one worker                                           |
+| 🔢 **Counters**    | `increment`, `add_to_counter`, `decrement` and `remove_from_counter` change one key in one ETS operation |
+| 🚪 **Locks**       | `add_if_absent` lets only one process win a key                                                    |
+| 📬 **Work queues** | `take` and `remove_all_values` give each message to one worker                                           |
 
 ### Caching
 
@@ -53,7 +53,7 @@ Store your own types, and tune the table for many readers. [Read more](https://g
 | Feature                          | What you get                                                                        |
 | -------------------------------- | ----------------------------------------------------------------------------------- |
 | 🧩 **Your own types**            | Store any type with an encoder to `Dynamic` and a `Decoder`                         |
-| 🚀 **Many readers**              | `read_concurrency`, `write_concurrency` and `compressed` settings                   |
+| 🚀 **Many readers**              | `set_read_concurrency`, `set_write_concurrency` and `compressed` settings                   |
 
 ### Saving to disk
 
@@ -74,24 +74,24 @@ ETS match patterns and match specifications, for queries with conditions. [Read 
 
 ## A Quick Example
 
-### Create a table and read a value back <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_getting_started_first_table.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a> <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/docs/guides/getting-started.md#create-a-table-and-read-a-value-back-"><img align="right" alt="Guide: Getting started" title="Guide: Getting started" src="https://img.shields.io/badge/%F0%9F%93%96_read-guide-blue.svg?style=flat-square"></a>
+### Create a table and read a value back <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_getting_started_first_table.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a> <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/docs/guides/getting-started.md#create-a-table-and-read-a-value-back-"><img align="right" alt="Guide: Getting started" title="Guide: Getting started" src="https://img.shields.io/badge/%F0%9F%93%96_read-guide-blue.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/config
-import dream_ets/operations
+import dream_ets/config.{create, new, set_string_key, set_string_value}
+import dream_ets/operations.{get, set}
 import dream_ets/table.{type EtsError}
 import gleam/option.{type Option}
-import gleam/result
+import gleam/result.{try}
 
 pub fn first_table() -> Result(Option(String), EtsError) {
-  use names <- result.try(
-    config.new("user_names")
-    |> config.key_string()
-    |> config.value_string()
-    |> config.create(),
+  use names <- try(
+    new("user_names")
+    |> set_string_key()
+    |> set_string_value()
+    |> create(),
   )
-  use Nil <- result.try(operations.set(names, "user:1", "Alice"))
-  operations.get(names, "user:1")
+  use Nil <- try(set(names, "user:1", "Alice"))
+  get(names, "user:1")
 }
 ```
 
@@ -108,7 +108,7 @@ gleam add dream_ets
 - [Getting started](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/getting-started.md): create a table, use it from many processes, keep it alive, handle its errors and test your code
 - [Caching data in memory](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/caching.md): store your own types, expire old entries, load on a miss and set up a table for many readers
 - [Counting events](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/counting.md): count page views, spend a quota, and keep counts exact when many processes count
-- [Locks and work queues](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/locks-and-queues.md): let only one process do a job, share a queue between workers and take batches with `insert_new`, `take` and `take_all`
+- [Locks and work queues](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/locks-and-queues.md): let only one process do a job, share a queue between workers and take batches with `add_if_absent`, `take` and `remove_all_values`
 - [Saving a table to disk](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/saving-to-disk.md): save a table, load it at start-up and handle the ways a load fails
 - [Settings and errors reference](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/settings-and-errors.md): every table setting with its default, every error, and the low-level functions
 - [API reference](https://hexdocs.pm/dream_ets): every module and function on HexDocs

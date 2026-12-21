@@ -5,7 +5,7 @@ All notable changes to `dream_ets` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [3.1.0] - Unreleased
+## [4.0.0] - Unreleased
 
 ### Added
 
@@ -13,21 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `table.get_table_name(table)` and `table.get_table_ref(table)`. They follow the naming rule of the Dream packages for a function that reads a property.
 - `dream_errors` (`>= 2.0.0 and < 3.0.0`) is a new dependency.
 
+### Breaking
+
+- The [migration table](releases/release-4.0.0.md#migration-guide) lists the new builder, helper, table and operation names. Update imported names and references together. The old names have been removed.
+- `EtsTableRef` is public in `dream_ets/table_reference`. Native code can create a reference with `config.create_reference`. The internal bindings are private to the package.
+
 ### Changed
 
-- `EtsTableRef` is now in the public module `dream_ets/table_reference`. Before, it was in a hidden module, so the docs of `table.table_ref`, `table.new_table` and `operations.load_from_file` showed `@internal`. The values are the same, and code that does not name the type needs no change.
-
-### Deprecated
-
-- `table.table_name` and `table.table_ref`. Use `table.get_table_name` and `table.get_table_ref`. The old names work as before, and the compiler warns where they are used.
-
-### Documentation
-
-- The Settings and errors reference shows the mapping of each `EtsError`, and the Getting started guide links to it.
-
-### Testing
-
-- 344 tests, 0 failed, in 0.60 to 0.63 seconds over two runs, with the coverage report on (380/380 lines of `src/`, 100%). Apple M1 Max, 10 cores, 64 GB, macOS 27.2.1, OTP 29, Gleam 1.19.2.
+- A table configuration missing its encoder or decoder returns a typed error before creating the table.
+- Native calls share one handler for rejected operations. Iteration reports a table deleted after the first key.
+- The full Dream Standards checks run locally and on pull requests.
 
 ## [3.0.0] - 2026-11-24
 

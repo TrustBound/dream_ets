@@ -3,7 +3,7 @@
 //// Saves a table, deletes it as a stop of the program would, and loads it
 //// again.
 
-import dream_ets/helpers.{new_string_table}
+import dream_ets/helpers.{create_string_table}
 import dream_ets/operations.{delete_table, get, save_to_file, set}
 import dream_ets/table.{type EtsError}
 import gleam/option.{type Option}
@@ -22,6 +22,6 @@ pub fn survive_a_restart(path: String) -> Result(Option(String), EtsError) {
 
 /// Saves a table to a directory that does not exist.
 pub fn save_to_missing_directory() -> Result(Nil, EtsError) {
-  use settings <- try(new_string_table("unsaved_settings"))
+  use settings <- try(create_string_table("unsaved_settings"))
   save_to_file(settings, "/no/such/directory/settings.ets")
 }

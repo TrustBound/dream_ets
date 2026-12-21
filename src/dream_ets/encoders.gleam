@@ -6,10 +6,12 @@
 ////
 //// ## Quick Start
 ////
-//// ### Create tables with encoders <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L5-L9"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+//// ### Create tables with encoders <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L5-L11"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ////
 //// ```gleam
-//// import dream_ets/config.{create, key, key_string, new, value, value_string}
+//// import dream_ets/config.{
+////   create, key, new, set_string_key, set_string_value, value,
+//// }
 //// import dream_ets/encoders.{
 ////   bool_decoder, bool_encoder, float_decoder, float_encoder, int_decoder,
 ////   int_encoder, string_decoder, string_encoder,
@@ -30,7 +32,7 @@
 //// For complex or custom types, you'll need to write your own encoders/decoders.
 //// Common patterns:
 ////
-//// ### JSON Encoding <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L18-L20"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+//// ### JSON Encoding <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L21-L23"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ////
 //// ```gleam
 //// pub type User {
@@ -38,7 +40,7 @@
 //// }
 //// ```
 ////
-//// ### Tuple Encoding <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L22-L68"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+//// ### Tuple Encoding <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L25-L71"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ////
 //// ```gleam
 //// pub type Point {
@@ -52,8 +54,8 @@
 ////   // Use convenience functions (recommended)
 ////   use cache <- try(
 ////     new("doc_encoders_cache")
-////     |> key_string()
-////     |> value_string()
+////     |> set_string_key()
+////     |> set_string_value()
 ////     |> create(),
 ////   )
 ////
@@ -85,12 +87,12 @@
 ////   use json_text <- then(decode.string)
 ////   case parse(json_text, user_from_json()) {
 ////     Ok(user) -> success(user)
-////     Error(_) -> failure(User("", 0), "User JSON")
+////     Error(reason) -> failure(User("", 0), "User JSON: " <> inspect(reason))
 ////   }
 //// }
 //// ```
 
-import dream_ets/internal.{to_dynamic}
+import dream_ets/internal/native/bindings.{to_dynamic}
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode.{type Decoder, bool, float, int, string}
 
@@ -108,13 +110,13 @@ import gleam/dynamic/decode.{type Decoder, bool, float, int, string}
 ///
 /// ## Example
 ///
-/// ### Use String keys and values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L70-L79"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Use String keys and values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L73-L82"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn store_user() -> Result(Option(User), EtsError) {
 ///   use users <- try(
 ///     new("doc_encoders_users")
-///     |> key_string()
+///     |> set_string_key()
 ///     |> value(encode_user, decode_user())
 ///     |> create(),
 ///   )
@@ -126,7 +128,7 @@ import gleam/dynamic/decode.{type Decoder, bool, float, int, string}
 /// ## See Also
 ///
 /// - `string_decoder()` - Decode strings from storage
-/// - `config.key_string()` - Convenience function for string keys
+/// - `config.set_string_key()` - Convenience function for string keys
 pub fn string_encoder(s: String) -> Dynamic {
   to_dynamic(s)
 }
@@ -141,13 +143,13 @@ pub fn string_encoder(s: String) -> Dynamic {
 ///
 /// ## Example
 ///
-/// ### Use String keys and values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L70-L79"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Use String keys and values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L73-L82"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn store_user() -> Result(Option(User), EtsError) {
 ///   use users <- try(
 ///     new("doc_encoders_users")
-///     |> key_string()
+///     |> set_string_key()
 ///     |> value(encode_user, decode_user())
 ///     |> create(),
 ///   )
@@ -159,7 +161,7 @@ pub fn string_encoder(s: String) -> Dynamic {
 /// ## See Also
 ///
 /// - `string_encoder()` - Encode strings for storage
-/// - `config.value_string()` - Convenience function for string values
+/// - `config.set_string_value()` - Convenience function for string values
 pub fn string_decoder() -> Decoder(String) {
   string
 }
@@ -178,7 +180,7 @@ pub fn string_decoder() -> Decoder(String) {
 ///
 /// ## Example
 ///
-/// ### Store Int values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L81-L83"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Store Int values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L84-L86"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn encode_point(point: Point) -> Dynamic {
@@ -204,7 +206,7 @@ pub fn int_encoder(i: Int) -> Dynamic {
 ///
 /// ## Example
 ///
-/// ### Store Int values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L81-L83"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Store Int values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L84-L86"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn encode_point(point: Point) -> Dynamic {
@@ -233,7 +235,7 @@ pub fn int_decoder() -> Decoder(Int) {
 ///
 /// ## Example
 ///
-/// ### Store Bool values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L85-L89"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Store Bool values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L88-L92"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn decode_point() -> Decoder(Point) {
@@ -260,7 +262,7 @@ pub fn bool_encoder(b: Bool) -> Dynamic {
 ///
 /// ## Example
 ///
-/// ### Store Bool values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L85-L89"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Store Bool values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L88-L92"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn decode_point() -> Decoder(Point) {
@@ -291,13 +293,13 @@ pub fn bool_decoder() -> Decoder(Bool) {
 ///
 /// ## Example
 ///
-/// ### Store Float values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L91-L150"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Store Float values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L94-L153"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn store_point() -> Result(Option(Point), EtsError) {
 ///   use points <- try(
 ///     new("doc_encoders_points")
-///     |> key_string()
+///     |> set_string_key()
 ///     |> value(encode_point, decode_point())
 ///     |> create(),
 ///   )
@@ -319,7 +321,7 @@ pub fn bool_decoder() -> Decoder(Bool) {
 /// pub fn int_table() -> Result(Option(Int), EtsError) {
 ///   use scores <- try(
 ///     new("doc_encoders_ints")
-///     |> key_string()
+///     |> set_string_key()
 ///     |> value(int_encoder, int_decoder())
 ///     |> create(),
 ///   )
@@ -330,7 +332,7 @@ pub fn bool_decoder() -> Decoder(Bool) {
 /// pub fn bool_table() -> Result(Option(Bool), EtsError) {
 ///   use flags <- try(
 ///     new("doc_encoders_bools")
-///     |> key_string()
+///     |> set_string_key()
 ///     |> value(bool_encoder, bool_decoder())
 ///     |> create(),
 ///   )
@@ -341,7 +343,7 @@ pub fn bool_decoder() -> Decoder(Bool) {
 /// pub fn float_table() -> Result(Option(Float), EtsError) {
 ///   use prices <- try(
 ///     new("doc_encoders_floats")
-///     |> key_string()
+///     |> set_string_key()
 ///     |> value(float_encoder, float_decoder())
 ///     |> create(),
 ///   )
@@ -373,13 +375,13 @@ pub fn float_encoder(f: Float) -> Dynamic {
 ///
 /// ## Example
 ///
-/// ### Store Float values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L91-L150"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+/// ### Store Float values <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/doc_encoders.gleam#L94-L153"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 ///
 /// ```gleam
 /// pub fn store_point() -> Result(Option(Point), EtsError) {
 ///   use points <- try(
 ///     new("doc_encoders_points")
-///     |> key_string()
+///     |> set_string_key()
 ///     |> value(encode_point, decode_point())
 ///     |> create(),
 ///   )
@@ -401,7 +403,7 @@ pub fn float_encoder(f: Float) -> Dynamic {
 /// pub fn int_table() -> Result(Option(Int), EtsError) {
 ///   use scores <- try(
 ///     new("doc_encoders_ints")
-///     |> key_string()
+///     |> set_string_key()
 ///     |> value(int_encoder, int_decoder())
 ///     |> create(),
 ///   )
@@ -412,7 +414,7 @@ pub fn float_encoder(f: Float) -> Dynamic {
 /// pub fn bool_table() -> Result(Option(Bool), EtsError) {
 ///   use flags <- try(
 ///     new("doc_encoders_bools")
-///     |> key_string()
+///     |> set_string_key()
 ///     |> value(bool_encoder, bool_decoder())
 ///     |> create(),
 ///   )
@@ -423,7 +425,7 @@ pub fn float_encoder(f: Float) -> Dynamic {
 /// pub fn float_table() -> Result(Option(Float), EtsError) {
 ///   use prices <- try(
 ///     new("doc_encoders_floats")
-///     |> key_string()
+///     |> set_string_key()
 ///     |> value(float_encoder, float_decoder())
 ///     |> create(),
 ///   )

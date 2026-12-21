@@ -5,13 +5,12 @@
 
 import dream_ets/config.{
   access, access_private, access_protected, access_public, compressed, counter,
-  create, key, key_string, new, read_concurrency, table_type, table_type_bag,
+  create, key, new, set_read_concurrency, set_string_key, set_string_value,
+  set_table_type, set_write_concurrency, table_type_bag,
   table_type_duplicate_bag, table_type_ordered_set, table_type_set, value,
-  value_string, write_concurrency,
 }
 import dream_ets/encoders.{bool_decoder, bool_encoder, int_decoder, int_encoder}
-import dream_ets/internal.{OptionsRejected, new_table}
-import dream_ets/operations.{get, keys, set, to_list, values}
+import dream_ets/operations.{get, get_pairs, keys, set, values}
 import dream_ets/table.{
   InvalidKey, InvalidValue, OperationFailed, TableAlreadyExists,
 }
@@ -19,11 +18,11 @@ import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{describe, group, it}
 import fixtures/ets_info.{table_info}
-import gleam/dynamic
 import gleam/option.{Some}
 import gleam/result
 import gleam/string.{repeat}
 import matchers/extract_table_name.{extract_table_name}
+import snippets/doc_reference.{validate_options}
 
 pub fn tests() -> TestSuite {
   describe("dream_ets/config", [
@@ -32,8 +31,8 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_new_name")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
 
         // Act
         let result = create(config_value)
@@ -49,8 +48,8 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_new_named")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
 
         // Act
         let result =
@@ -67,8 +66,8 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_new_type")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
 
         // Act
         let result =
@@ -85,8 +84,8 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_new_access")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
 
         // Act
         let result =
@@ -103,8 +102,8 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_new_keypos")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
 
         // Act
         let result =
@@ -121,8 +120,8 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_new_read")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
 
         // Act
         let result =
@@ -139,8 +138,8 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_new_write")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
 
         // Act
         let result =
@@ -157,8 +156,8 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_new_compressed")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
 
         // Act
         let result =
@@ -177,9 +176,9 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_type_set")
-          |> key_string()
-          |> value_string()
-          |> table_type(table_type_set())
+          |> set_string_key()
+          |> set_string_value()
+          |> set_table_type(table_type_set())
 
         // Act
         let result =
@@ -196,9 +195,9 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_type_ordered_set")
-          |> key_string()
-          |> value_string()
-          |> table_type(table_type_ordered_set())
+          |> set_string_key()
+          |> set_string_value()
+          |> set_table_type(table_type_ordered_set())
 
         // Act
         let result =
@@ -215,9 +214,9 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_type_bag")
-          |> key_string()
-          |> value_string()
-          |> table_type(table_type_bag())
+          |> set_string_key()
+          |> set_string_value()
+          |> set_table_type(table_type_bag())
 
         // Act
         let result =
@@ -234,9 +233,9 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_type_duplicate_bag")
-          |> key_string()
-          |> value_string()
-          |> table_type(table_type_duplicate_bag())
+          |> set_string_key()
+          |> set_string_value()
+          |> set_table_type(table_type_duplicate_bag())
 
         // Act
         let result =
@@ -255,8 +254,8 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_access_public")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
           |> access(access_public())
 
         // Act
@@ -274,8 +273,8 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_access_protected")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
           |> access(access_protected())
 
         // Act
@@ -293,8 +292,8 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_access_private")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
           |> access(access_private())
 
         // Act
@@ -314,10 +313,10 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("concurrency_both_read")
-          |> key_string()
-          |> value_string()
-          |> read_concurrency(True)
-          |> write_concurrency(True)
+          |> set_string_key()
+          |> set_string_value()
+          |> set_read_concurrency(True)
+          |> set_write_concurrency(True)
 
         // Act
         let result =
@@ -334,9 +333,9 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_read_concurrency")
-          |> key_string()
-          |> value_string()
-          |> read_concurrency(True)
+          |> set_string_key()
+          |> set_string_value()
+          |> set_read_concurrency(True)
 
         // Act
         let result =
@@ -355,10 +354,10 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("concurrency_both_write")
-          |> key_string()
-          |> value_string()
-          |> read_concurrency(True)
-          |> write_concurrency(True)
+          |> set_string_key()
+          |> set_string_value()
+          |> set_read_concurrency(True)
+          |> set_write_concurrency(True)
 
         // Act
         let result =
@@ -375,9 +374,9 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_write_concurrency")
-          |> key_string()
-          |> value_string()
-          |> write_concurrency(True)
+          |> set_string_key()
+          |> set_string_value()
+          |> set_write_concurrency(True)
 
         // Act
         let result =
@@ -396,8 +395,8 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_compressed")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
           |> compressed(True)
 
         // Act
@@ -418,7 +417,7 @@ pub fn tests() -> TestSuite {
         let config_value =
           new("config_key_custom")
           |> key(int_encoder, int_decoder())
-          |> value_string()
+          |> set_string_value()
 
         // Act
         let result = {
@@ -439,7 +438,7 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_value_custom")
-          |> key_string()
+          |> set_string_key()
           |> value(bool_encoder, bool_decoder())
 
         // Act
@@ -461,7 +460,7 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_key_string")
-          |> key_string()
+          |> set_string_key()
           |> value(int_encoder, int_decoder())
 
         // Act
@@ -484,7 +483,7 @@ pub fn tests() -> TestSuite {
         let config_value =
           new("config_value_string")
           |> key(int_encoder, int_decoder())
-          |> value_string()
+          |> set_string_value()
 
         // Act
         let result = {
@@ -511,7 +510,7 @@ pub fn tests() -> TestSuite {
         let result = {
           use created <- result.try(create(config_value))
           use _ <- result.try(set(created, "hits", 7))
-          to_list(created)
+          get_pairs(created)
         }
 
         // Assert
@@ -539,7 +538,7 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_create_no_value")
-          |> key_string()
+          |> set_string_key()
 
         // Act
         let result = create(config_value)
@@ -554,8 +553,8 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new("config_create_duplicate")
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
 
         // Act
         let result = {
@@ -573,8 +572,8 @@ pub fn tests() -> TestSuite {
         // Arrange
         let config_value =
           new(repeat("a", 256))
-          |> key_string()
-          |> value_string()
+          |> set_string_key()
+          |> set_string_value()
 
         // Act
         let result = create(config_value)
@@ -590,23 +589,18 @@ pub fn tests() -> TestSuite {
         )
       }),
       it(
-        "new_table returns OptionsRejected for an option ETS does not know",
+        "create_reference reports the rejection for an option ETS does not know",
         fn() {
-          // Arrange
-          let options = [dynamic.string("not an option")]
-
           // Act
-          let result =
-            new_table("config_new_table_rejected", options)
-            |> result.replace(Nil)
+          let result = validate_options()
 
           // Assert
           result
           |> should
           |> be_equal(
-            Error(OptionsRejected("ETS rejected the table options: badarg")),
+            Error(OperationFailed("ETS rejected the table options: badarg")),
           )
-          |> or_fail_with("Should return OptionsRejected for a bad option")
+          |> or_fail_with("Should return OperationFailed for a bad option")
         },
       ),
     ]),
