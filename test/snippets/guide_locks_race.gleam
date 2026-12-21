@@ -2,30 +2,27 @@
 ////
 //// Five processes try to take the same lock at the same time.
 
-import dream_ets/helpers
+import dream_ets/helpers.{create_string_table}
 import dream_ets/table.{type EtsError}
-import gleam/erlang/process
-import gleam/int
-import gleam/list
-import gleam/result
+import gleam/erlang/process.{new_subject, receive_forever, send, spawn}
+import gleam/int.{to_string}
+import gleam/list.{each, filter_map, try_map}
+import gleam/result.{try}
 import snippets/guide_locks_lock.{try_lock}
 
 /// Returns the owners that got the lock.
 pub fn five_processes_race() -> Result(List(String), EtsError) {
-  use locks <- result.try(helpers.new_string_table("report_locks"))
-  let answers = process.new_subject()
-  let owners =
-    list.map([1, 2, 3, 4, 5], fn(n) { "worker:" <> int.to_string(n) })
-  list.each(owners, fn(owner) {
-    process.spawn(fn() {
+  use locks <- try(create_string_table("report_locks"))
+  let answers = new_subject()
+  let owners = list.map([1, 2, 3, 4, 5], fn(n) { "worker:" <> to_string(n) })
+  each(owners, fn(owner) {
+    spawn(fn() {
       let locked = try_lock(locks, "report:42", owner)
-      process.send(answers, result.map(locked, fn(got) { #(owner, got) }))
+      send(answers, result.map(locked, fn(got) { #(owner, got) }))
     })
   })
-  use results <- result.map(
-    list.try_map(owners, fn(_) { process.receive_forever(answers) }),
-  )
-  list.filter_map(results, fn(answer) {
+  use results <- result.map(try_map(owners, fn(_) { receive_forever(answers) }))
+  filter_map(results, fn(answer) {
     case answer {
       #(owner, True) -> Ok(owner)
       #(_, False) -> Error(Nil)

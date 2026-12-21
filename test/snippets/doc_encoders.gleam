@@ -2,146 +2,152 @@
 ////
 //// The examples in the doc comments of the encoders module.
 
-import dream_ets/config
-import dream_ets/encoders
-import dream_ets/operations
-import dream_ets/table
-import gleam/dynamic
-import gleam/dynamic/decode
-import gleam/json
-import gleam/option
-import gleam/result
-
-pub fn create_with_encoders() -> Result(
-  #(option.Option(String), option.Option(Int)),
-  table.EtsError,
-) {
-  // Use convenience functions (recommended)
-  use cache <- result.try(
-    config.new("doc_encoders_cache")
-    |> config.key_string()
-    |> config.value_string()
-    |> config.create(),
-  )
-
-  // Or use encoders directly for custom configuration
-  use scores <- result.try(
-    config.new("doc_encoders_scores")
-    |> config.key(encoders.string_encoder, encoders.string_decoder())
-    |> config.value(encoders.int_encoder, encoders.int_decoder())
-    |> config.create(),
-  )
-
-  use _ <- result.try(operations.set(cache, "greeting", "hello"))
-  use _ <- result.try(operations.set(scores, "alice", 10))
-  use greeting <- result.try(operations.get(cache, "greeting"))
-  use score <- result.try(operations.get(scores, "alice"))
-  Ok(#(greeting, score))
+import dream_ets/config.{
+  create, key, new, set_string_key, set_string_value, value,
 }
+import dream_ets/encoders.{
+  bool_decoder, bool_encoder, float_decoder, float_encoder, int_decoder,
+  int_encoder, string_decoder, string_encoder,
+}
+import dream_ets/operations.{get, set}
+import dream_ets/table.{type EtsError}
+import gleam/dynamic.{type Dynamic, array}
+import gleam/dynamic/decode.{type Decoder, failure, field, success, then}
+import gleam/json.{object, parse, to_string}
+import gleam/option.{type Option}
+import gleam/result.{try}
+import gleam/string.{inspect}
 
 pub type User {
   User(name: String, age: Int)
-}
-
-pub fn encode_user(user: User) -> dynamic.Dynamic {
-  json.object([
-    #("name", json.string(user.name)),
-    #("age", json.int(user.age)),
-  ])
-  |> json.to_string
-  |> dynamic.string
-}
-
-pub fn decode_user() -> decode.Decoder(User) {
-  use json_text <- decode.then(decode.string)
-  case json.parse(json_text, user_from_json()) {
-    Ok(user) -> decode.success(user)
-    Error(_) -> decode.failure(User("", 0), "User JSON")
-  }
-}
-
-fn user_from_json() -> decode.Decoder(User) {
-  use name <- decode.field("name", decode.string)
-  use age <- decode.field("age", decode.int)
-  decode.success(User(name: name, age: age))
-}
-
-pub fn store_user() -> Result(option.Option(User), table.EtsError) {
-  use users <- result.try(
-    config.new("doc_encoders_users")
-    |> config.key_string()
-    |> config.value(encode_user, decode_user())
-    |> config.create(),
-  )
-  use _ <- result.try(operations.set(users, "ada", User("Ada", 36)))
-  operations.get(users, "ada")
 }
 
 pub type Point {
   Point(x: Int, y: Int)
 }
 
-pub fn encode_point(point: Point) -> dynamic.Dynamic {
-  dynamic.array([dynamic.int(point.x), dynamic.int(point.y)])
-}
-
-pub fn decode_point() -> decode.Decoder(Point) {
-  use x <- decode.field(0, decode.int)
-  use y <- decode.field(1, decode.int)
-  decode.success(Point(x: x, y: y))
-}
-
-pub fn store_point() -> Result(option.Option(Point), table.EtsError) {
-  use points <- result.try(
-    config.new("doc_encoders_points")
-    |> config.key_string()
-    |> config.value(encode_point, decode_point())
-    |> config.create(),
+pub fn create_with_encoders() -> Result(
+  #(Option(String), Option(Int)),
+  EtsError,
+) {
+  // Use convenience functions (recommended)
+  use cache <- try(
+    new("doc_encoders_cache")
+    |> set_string_key()
+    |> set_string_value()
+    |> create(),
   )
-  use _ <- result.try(operations.set(points, "origin", Point(0, 0)))
-  operations.get(points, "origin")
+
+  // Or use encoders directly for custom configuration
+  use scores <- try(
+    new("doc_encoders_scores")
+    |> key(string_encoder, string_decoder())
+    |> value(int_encoder, int_decoder())
+    |> create(),
+  )
+
+  use _ <- try(set(cache, "greeting", "hello"))
+  use _ <- try(set(scores, "alice", 10))
+  use greeting <- try(get(cache, "greeting"))
+  use score <- try(get(scores, "alice"))
+  Ok(#(greeting, score))
 }
 
-pub fn string_table() -> Result(option.Option(String), table.EtsError) {
-  use users <- result.try(
-    config.new("doc_encoders_strings")
-    |> config.key(encoders.string_encoder, encoders.string_decoder())
-    |> config.value(encoders.string_encoder, encoders.string_decoder())
-    |> config.create(),
-  )
-  use _ <- result.try(operations.set(users, "user:123", "Alice"))
-  operations.get(users, "user:123")
+pub fn encode_user(user: User) -> Dynamic {
+  object([
+    #("name", json.string(user.name)),
+    #("age", json.int(user.age)),
+  ])
+  |> to_string
+  |> dynamic.string
 }
 
-pub fn int_table() -> Result(option.Option(Int), table.EtsError) {
-  use scores <- result.try(
-    config.new("doc_encoders_ints")
-    |> config.key_string()
-    |> config.value(encoders.int_encoder, encoders.int_decoder())
-    |> config.create(),
-  )
-  use _ <- result.try(operations.set(scores, "player1", 42))
-  operations.get(scores, "player1")
+pub fn decode_user() -> Decoder(User) {
+  use json_text <- then(decode.string)
+  case parse(json_text, user_from_json()) {
+    Ok(user) -> success(user)
+    Error(reason) -> failure(User("", 0), "User JSON: " <> inspect(reason))
+  }
 }
 
-pub fn bool_table() -> Result(option.Option(Bool), table.EtsError) {
-  use flags <- result.try(
-    config.new("doc_encoders_bools")
-    |> config.key_string()
-    |> config.value(encoders.bool_encoder, encoders.bool_decoder())
-    |> config.create(),
+pub fn store_user() -> Result(Option(User), EtsError) {
+  use users <- try(
+    new("doc_encoders_users")
+    |> set_string_key()
+    |> value(encode_user, decode_user())
+    |> create(),
   )
-  use _ <- result.try(operations.set(flags, "dark_mode", True))
-  operations.get(flags, "dark_mode")
+  use _ <- try(set(users, "ada", User("Ada", 36)))
+  get(users, "ada")
 }
 
-pub fn float_table() -> Result(option.Option(Float), table.EtsError) {
-  use prices <- result.try(
-    config.new("doc_encoders_floats")
-    |> config.key_string()
-    |> config.value(encoders.float_encoder, encoders.float_decoder())
-    |> config.create(),
+pub fn encode_point(point: Point) -> Dynamic {
+  array([dynamic.int(point.x), dynamic.int(point.y)])
+}
+
+pub fn decode_point() -> Decoder(Point) {
+  use x <- field(0, decode.int)
+  use y <- field(1, decode.int)
+  success(Point(x: x, y: y))
+}
+
+pub fn store_point() -> Result(Option(Point), EtsError) {
+  use points <- try(
+    new("doc_encoders_points")
+    |> set_string_key()
+    |> value(encode_point, decode_point())
+    |> create(),
   )
-  use _ <- result.try(operations.set(prices, "widget", 9.99))
-  operations.get(prices, "widget")
+  use _ <- try(set(points, "origin", Point(0, 0)))
+  get(points, "origin")
+}
+
+pub fn string_table() -> Result(Option(String), EtsError) {
+  use users <- try(
+    new("doc_encoders_strings")
+    |> key(string_encoder, string_decoder())
+    |> value(string_encoder, string_decoder())
+    |> create(),
+  )
+  use _ <- try(set(users, "user:123", "Alice"))
+  get(users, "user:123")
+}
+
+pub fn int_table() -> Result(Option(Int), EtsError) {
+  use scores <- try(
+    new("doc_encoders_ints")
+    |> set_string_key()
+    |> value(int_encoder, int_decoder())
+    |> create(),
+  )
+  use _ <- try(set(scores, "player1", 42))
+  get(scores, "player1")
+}
+
+pub fn bool_table() -> Result(Option(Bool), EtsError) {
+  use flags <- try(
+    new("doc_encoders_bools")
+    |> set_string_key()
+    |> value(bool_encoder, bool_decoder())
+    |> create(),
+  )
+  use _ <- try(set(flags, "dark_mode", True))
+  get(flags, "dark_mode")
+}
+
+pub fn float_table() -> Result(Option(Float), EtsError) {
+  use prices <- try(
+    new("doc_encoders_floats")
+    |> set_string_key()
+    |> value(float_encoder, float_decoder())
+    |> create(),
+  )
+  use _ <- try(set(prices, "widget", 9.99))
+  get(prices, "widget")
+}
+
+fn user_from_json() -> Decoder(User) {
+  use name <- field("name", decode.string)
+  use age <- field("age", decode.int)
+  success(User(name: name, age: age))
 }

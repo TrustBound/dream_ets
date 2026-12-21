@@ -2,9 +2,9 @@
 //// output of a snippet and compares it with one of these files, so the
 //// guide, the file and the real output are the same text.
 
-import gleam/int
-import gleam/list
-import gleam/string
+import gleam/int.{max}
+import gleam/list.{fold, map}
+import gleam/string.{concat, inspect, length, pad_end}
 
 /// Reads `test/outputs/<name>.txt`, or returns an empty string when the file
 /// cannot be read.
@@ -18,18 +18,16 @@ pub fn read(name: String) -> String {
 pub fn calls(lines: List(#(String, String))) -> String {
   let width =
     lines
-    |> list.map(fn(line) { string.length(line.0) })
-    |> list.fold(0, int.max)
+    |> map(fn(line) { length(line.0) })
+    |> fold(0, max)
   lines
-  |> list.map(fn(line) {
-    string.pad_end(line.0, width + 2, " ") <> "-> " <> line.1 <> "\n"
-  })
-  |> string.concat
+  |> map(fn(line) { pad_end(line.0, width + 2, " ") <> "-> " <> line.1 <> "\n" })
+  |> concat
 }
 
 /// Formats one real value as the guides show it: its text and a line break.
 pub fn value(value: a) -> String {
-  string.inspect(value) <> "\n"
+  inspect(value) <> "\n"
 }
 
 @external(erlang, "dream_ets_test_ffi", "read_file")

@@ -50,94 +50,53 @@ ets_new_named(NameAtom, Options) ->
 %% process.
 
 ets_insert(TableId, Object) ->
-    with_table(TableId, fun() ->
-        ets:insert(TableId, Object),
-        {ok, nil}
-    end).
+    with_table(TableId, {ets_insert, Object}).
 
 %% Returns every object stored under Key, as a list. A set table has at most
 %% one. A bag table can have more.
 ets_lookup(TableId, Key) ->
-    with_table(TableId, fun() -> {ok, ets:lookup(TableId, Key)} end).
+    with_table(TableId, {ets_lookup, Key}).
 
 ets_delete_table(TableId) ->
-    with_table(TableId, fun() ->
-        ets:delete(TableId),
-        {ok, nil}
-    end).
+    with_table(TableId, ets_delete_table).
 
 ets_delete_key(TableId, Key) ->
-    with_table(TableId, fun() ->
-        ets:delete(TableId, Key),
-        {ok, nil}
-    end).
+    with_table(TableId, {ets_delete_key, Key}).
 
 ets_delete_all_objects(TableId) ->
-    with_table(TableId, fun() ->
-        ets:delete_all_objects(TableId),
-        {ok, nil}
-    end).
+    with_table(TableId, ets_delete_all_objects).
 
 ets_first(TableId) ->
-    with_table(TableId, fun() ->
-        case ets:first(TableId) of
-            '$end_of_table' ->
-                {error, empty_table};
-            Key ->
-                {ok, Key}
-        end
-    end).
+    with_table(TableId, ets_first).
 
 ets_next(TableId, Key) ->
-    with_table(TableId, fun() ->
-        case ets:next(TableId, Key) of
-            '$end_of_table' ->
-                {error, end_of_table};
-            NextKey ->
-                {ok, NextKey}
-        end
-    end).
+    with_table(TableId, {ets_next, Key}).
 
 ets_member(TableId, Key) ->
-    with_table(TableId, fun() -> {ok, ets:member(TableId, Key)} end).
+    with_table(TableId, {ets_member, Key}).
 
 ets_insert_new(TableId, Object) ->
-    with_table(TableId, fun() -> {ok, ets:insert_new(TableId, Object)} end).
+    with_table(TableId, {ets_insert_new, Object}).
 
 %% Removes every object stored under Key, and returns them as a list.
 ets_take(TableId, Key) ->
-    with_table(TableId, fun() -> {ok, ets:take(TableId, Key)} end).
+    with_table(TableId, {ets_take, Key}).
 
 %% Removes the object stored under Key and returns it in a list, in one ETS
 %% call. When the key has more than one object (a bag table), the objects
 %% are put back, and the error is {several_objects, Count}.
 ets_take_one(TableId, Key) ->
-    with_table(TableId, fun() ->
-        case ets:take(TableId, Key) of
-            [_, _ | _] = Objects ->
-                ets:insert(TableId, Objects),
-                {error, {several_objects, length(Objects)}};
-            Objects ->
-                {ok, Objects}
-        end
-    end).
+    with_table(TableId, {ets_take_one, Key}).
 
 ets_update_element(TableId, Key, {Pos, Value}) ->
-    with_table(TableId, fun() ->
-        case ets:update_element(TableId, Key, {Pos, Value}) of
-            Updated ->
-                {ok, Updated}
-        end
-    end).
+    with_table(TableId, {ets_update_element, Key, {Pos, Value}}).
 
 %% Adds Amount to the integer value of the object stored under Key, and
 %% returns the new value, in one ETS call. When the key is not in the table,
 %% ETS first inserts Default. ETS raises badarg when the value is not an
 %% integer, or when the table is a bag or duplicate_bag table.
 ets_update_counter(TableId, Key, Amount, Default) ->
-    with_table(TableId, fun() ->
-        {ok, ets:update_counter(TableId, Key, Amount, Default)}
-    end).
+    with_table(TableId, {ets_update_counter, Key, Amount, Default}).
 
 %% Returns the number of objects in the table, in constant time.
 %%
@@ -164,15 +123,15 @@ size_if_readable(Info) ->
 
 %% Pattern matching - returns list of matches
 ets_match(TableId, Pattern) ->
-    with_table(TableId, fun() -> {ok, ets:match(TableId, Pattern)} end).
+    with_table(TableId, {ets_match, Pattern}).
 
 %% Pattern matching - returns matching objects
 ets_match_object(TableId, Pattern) ->
-    with_table(TableId, fun() -> {ok, ets:match_object(TableId, Pattern)} end).
+    with_table(TableId, {ets_match_object, Pattern}).
 
 %% Select with match specification
 ets_select(TableId, MatchSpec) ->
-    with_table(TableId, fun() -> {ok, ets:select(TableId, MatchSpec)} end).
+    with_table(TableId, {ets_select, MatchSpec}).
 
 %% Save table to file
 ets_tab2file(TableId, Filename) ->
@@ -199,7 +158,7 @@ ets_file2tab(Filename) ->
     end.
 
 %% Lookup and take return a list of objects
-%% Runs Operation, which returns {ok, Value} or {error, Reason}.
+%% Runs a named operation, which returns {ok, Value} or {error, Reason}.
 %%
 %% ETS raises badarg when the table does not exist, and also for other
 %% causes (for example no access rights, or a bad match specification). The
@@ -213,7 +172,7 @@ ets_file2tab(Filename) ->
 %% {error, {invalid_operation, <<"ETS refused the operation: badarg">>}}.
 with_table(TableId, Operation) ->
     try
-        Operation()
+        run_operation(TableId, Operation)
     catch
         error:badarg ->
             case ets:info(TableId) of
@@ -224,6 +183,62 @@ with_table(TableId, Operation) ->
                              <<"ETS refused the operation: badarg">>}}
             end
     end.
+
+run_operation(TableId, {ets_insert, Object}) ->
+    ets:insert(TableId, Object),
+    {ok, nil};
+run_operation(TableId, {ets_lookup, Key}) ->
+    {ok, ets:lookup(TableId, Key)};
+run_operation(TableId, ets_delete_table) ->
+    ets:delete(TableId),
+    {ok, nil};
+run_operation(TableId, {ets_delete_key, Key}) ->
+    ets:delete(TableId, Key),
+    {ok, nil};
+run_operation(TableId, ets_delete_all_objects) ->
+    ets:delete_all_objects(TableId),
+    {ok, nil};
+run_operation(TableId, ets_first) ->
+    case ets:first(TableId) of
+        '$end_of_table' ->
+            {error, empty_table};
+        Key ->
+            {ok, Key}
+    end;
+run_operation(TableId, {ets_next, Key}) ->
+    case ets:next(TableId, Key) of
+        '$end_of_table' ->
+            {error, end_of_table};
+        NextKey ->
+            {ok, NextKey}
+    end;
+run_operation(TableId, {ets_member, Key}) ->
+    {ok, ets:member(TableId, Key)};
+run_operation(TableId, {ets_insert_new, Object}) ->
+    {ok, ets:insert_new(TableId, Object)};
+run_operation(TableId, {ets_take, Key}) ->
+    {ok, ets:take(TableId, Key)};
+run_operation(TableId, {ets_take_one, Key}) ->
+    case ets:take(TableId, Key) of
+        [_, _ | _] = Objects ->
+            ets:insert(TableId, Objects),
+            {error, {several_objects, length(Objects)}};
+        Objects ->
+            {ok, Objects}
+    end;
+run_operation(TableId, {ets_update_element, Key, {Pos, Value}}) ->
+    case ets:update_element(TableId, Key, {Pos, Value}) of
+        Updated ->
+            {ok, Updated}
+    end;
+run_operation(TableId, {ets_update_counter, Key, Amount, Default}) ->
+    {ok, ets:update_counter(TableId, Key, Amount, Default)};
+run_operation(TableId, {ets_match, Pattern}) ->
+    {ok, ets:match(TableId, Pattern)};
+run_operation(TableId, {ets_match_object, Pattern}) ->
+    {ok, ets:match_object(TableId, Pattern)};
+run_operation(TableId, {ets_select, MatchSpec}) ->
+    {ok, ets:select(TableId, MatchSpec)}.
 
 %% Returns {error, table_not_found} when the table does not exist, and
 %% {error, OtherError} when it does

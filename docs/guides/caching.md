@@ -46,13 +46,13 @@ ETS stores Erlang terms. To store a Gleam type, give the table two functions: an
 
 The fastest encoding is an Erlang tuple. ETS copies the tuple as it is, with no text to parse on each read:
 
-### A cache table for profiles <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_caching_entry.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### A cache table for profiles <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_caching_entry.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/config
+import dream_ets/config.{create, new, set_string_key, value}
 import dream_ets/table.{type EtsError, type Table}
-import gleam/dynamic.{type Dynamic}
-import gleam/dynamic/decode.{type Decoder}
+import gleam/dynamic.{type Dynamic, array}
+import gleam/dynamic/decode.{type Decoder, field, success}
 
 pub type Profile {
   Profile(name: String, plan: String)
@@ -66,15 +66,15 @@ pub type Entry {
 pub fn create_profile_cache(
   name: String,
 ) -> Result(Table(String, Entry), EtsError) {
-  config.new(name)
-  |> config.key_string()
-  |> config.value(encode_entry, entry_decoder())
-  |> config.create()
+  new(name)
+  |> set_string_key()
+  |> value(encode_entry, entry_decoder())
+  |> create()
 }
 
 /// Stores an entry as the tuple {Name, Plan, ExpiresAt}.
 pub fn encode_entry(entry: Entry) -> Dynamic {
-  dynamic.array([
+  array([
     dynamic.string(entry.profile.name),
     dynamic.string(entry.profile.plan),
     dynamic.int(entry.expires_at),
@@ -82,10 +82,10 @@ pub fn encode_entry(entry: Entry) -> Dynamic {
 }
 
 pub fn entry_decoder() -> Decoder(Entry) {
-  use name <- decode.field(0, decode.string)
-  use plan <- decode.field(1, decode.string)
-  use expires_at <- decode.field(2, decode.int)
-  decode.success(Entry(Profile(name: name, plan: plan), expires_at: expires_at))
+  use name <- field(0, decode.string)
+  use plan <- field(1, decode.string)
+  use expires_at <- field(2, decode.int)
+  success(Entry(Profile(name: name, plan: plan), expires_at: expires_at))
 }
 ```
 
@@ -101,13 +101,13 @@ Keep the encoder and the decoder next to each other, and change them together. I
 
 A cache must forget, or it serves old data forever. Store the time at which each entry goes stale, and check it on each read:
 
-### Store a profile and read it while it is fresh <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_caching_lookup.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Store a profile and read it while it is fresh <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_caching_lookup.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/operations
+import dream_ets/operations.{delete, get, set}
 import dream_ets/table.{type EtsError, type Table, DecodeError}
 import gleam/option.{type Option, None, Some}
-import gleam/result
+import gleam/result.{replace}
 import snippets/guide_caching_entry.{type Entry, type Profile, Entry}
 
 const time_to_live_seconds = 300
@@ -119,7 +119,7 @@ pub fn remember(
   now: Int,
 ) -> Result(Nil, EtsError) {
   let entry = Entry(profile: profile, expires_at: now + time_to_live_seconds)
-  operations.set(cache, user_id, entry)
+  set(cache, user_id, entry)
 }
 
 /// Returns the profile while it is fresh. A stale entry, or an entry that
@@ -129,10 +129,10 @@ pub fn lookup(
   user_id: String,
   now: Int,
 ) -> Result(Option(Profile), EtsError) {
-  case operations.get(cache, user_id) {
+  case get(cache, user_id) {
     Ok(Some(entry)) if entry.expires_at > now -> Ok(Some(entry.profile))
     Ok(Some(_stale)) | Error(DecodeError(_)) ->
-      operations.delete(cache, user_id) |> result.replace(None)
+      delete(cache, user_id) |> replace(None)
     Ok(None) -> Ok(None)
     Error(error) -> Error(error)
   }
@@ -141,7 +141,7 @@ pub fn lookup(
 
 With an entry remembered at `now` 1000, it expires at 1300:
 
-### What lookup returns before and after 1300 <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/outputs/guide_caching_lookup.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### What lookup returns before and after 1300 <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/outputs/guide_caching_lookup.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 lookup(cache, "user:1", 1200)  -> Ok(Some(Profile("Ada", "pro")))
@@ -158,12 +158,12 @@ A few things to notice:
 
 Now put the cache in front of the slow source. On a hit, return the cached profile. On a miss, load it, remember it, and return it:
 
-### Read through the cache <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_caching_read_through.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Read through the cache <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_caching_read_through.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
 import dream_ets/table.{type EtsError, type Table}
 import gleam/option.{None, Some}
-import gleam/result
+import gleam/result.{map_error, replace, try}
 import snippets/guide_caching_entry.{type Entry, type Profile}
 import snippets/guide_caching_lookup.{lookup, remember}
 
@@ -180,9 +180,7 @@ pub fn get_profile(
   now: Int,
   load: fn(String) -> Result(Profile, String),
 ) -> Result(Profile, CacheError) {
-  use cached <- result.try(
-    lookup(cache, user_id, now) |> result.map_error(CacheFailed),
-  )
+  use cached <- try(lookup(cache, user_id, now) |> map_error(CacheFailed))
   case cached {
     Some(profile) -> Ok(profile)
     None -> load_and_remember(cache, user_id, now, load)
@@ -195,16 +193,16 @@ fn load_and_remember(
   now: Int,
   load: fn(String) -> Result(Profile, String),
 ) -> Result(Profile, CacheError) {
-  use profile <- result.try(load(user_id) |> result.map_error(LoadFailed))
+  use profile <- try(load(user_id) |> map_error(LoadFailed))
   remember(cache, user_id, profile, now)
-  |> result.replace(profile)
-  |> result.map_error(CacheFailed)
+  |> replace(profile)
+  |> map_error(CacheFailed)
 }
 ```
 
 `get_profile` takes the loader as a function, so your program passes the real database call and your tests pass a stub. Here is what it returns, with `load_ada` a loader that returns Ada's profile and `database_down` a loader that returns `Error("database is down")`:
 
-### What get_profile returns <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/outputs/guide_caching_read_through.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### What get_profile returns <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/outputs/guide_caching_read_through.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 get_profile(cache, "user:1", 1000, load_ada)       -> Ok(Profile("Ada", "pro"))
@@ -220,14 +218,14 @@ The second line is the point of a cache: the database is down, but the profile w
 
 When a profile changes in the database, remove its entry, so that the next read loads the new version. You will also want to see what is in the cache, and to empty it:
 
-### Remove, list and clear entries <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_caching_maintenance.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Remove, list and clear entries <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_caching_maintenance.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/operations
+import dream_ets/operations.{delete, delete_all_objects, keys, size, values}
 import dream_ets/table.{type EtsError, type Table}
-import gleam/list
+import gleam/list.{sort}
 import gleam/result
-import gleam/string
+import gleam/string.{compare}
 import snippets/guide_caching_entry.{type Entry, type Profile}
 
 /// Call this when a profile changes in the slow source.
@@ -235,38 +233,38 @@ pub fn forget(
   cache: Table(String, Entry),
   user_id: String,
 ) -> Result(Nil, EtsError) {
-  operations.delete(cache, user_id)
+  delete(cache, user_id)
 }
 
 /// The user ids in the cache, sorted. Reads the whole table.
 pub fn cached_user_ids(
   cache: Table(String, Entry),
 ) -> Result(List(String), EtsError) {
-  use user_ids <- result.map(operations.keys(cache))
-  list.sort(user_ids, string.compare)
+  use user_ids <- result.map(keys(cache))
+  sort(user_ids, compare)
 }
 
 /// The profiles in the cache, stale ones too. Reads the whole table.
 pub fn cached_profiles(
   cache: Table(String, Entry),
 ) -> Result(List(Profile), EtsError) {
-  use entries <- result.map(operations.values(cache))
+  use entries <- result.map(values(cache))
   list.map(entries, fn(entry) { entry.profile })
 }
 
 pub fn entry_count(cache: Table(String, Entry)) -> Result(Int, EtsError) {
-  operations.size(cache)
+  size(cache)
 }
 
 /// Removes every entry and keeps the table.
 pub fn clear(cache: Table(String, Entry)) -> Result(Nil, EtsError) {
-  operations.delete_all_objects(cache)
+  delete_all_objects(cache)
 }
 ```
 
 With two profiles cached, for `user:1` and `user:2`:
 
-### What the maintenance functions return <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/outputs/guide_caching_maintenance.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### What the maintenance functions return <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/outputs/guide_caching_maintenance.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 cached_user_ids(cache)                           -> Ok(["user:1", "user:2"])
@@ -280,7 +278,7 @@ clear(cache) then entry_count(cache)             -> Ok(0)
 Know what each of these costs:
 
 - `operations.delete` and `operations.get` touch one key. They take the same short time on a table of ten entries or ten million.
-- `operations.keys`, `operations.values` and `operations.to_list` walk the whole table, and build a list of all of it. On a large table, call them from an admin page or a report, not from each request.
+- `operations.keys`, `operations.values` and `operations.get_pairs` walk the whole table, and build a list of all of it. On a large table, call them from an admin page or a report, not from each request.
 - `operations.size` reads the count that ETS keeps for the table. It takes the same short time on any size of table.
 - `operations.delete_all_objects` empties the table and keeps it, so the `Table` value stays valid. `operations.delete_table` removes the table itself. After that, every operation returns `Error(TableNotFound)`.
 
@@ -288,24 +286,27 @@ Know what each of these costs:
 
 A cache in a web server is read by many request processes at the same time, and written much less often. Tell ETS so when you create the table:
 
-### A profile cache for many readers <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_caching_settings.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### A profile cache for many readers <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_caching_settings.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/config
+import dream_ets/config.{
+  access, access_public, create, new, set_read_concurrency, set_string_key,
+  value,
+}
 import dream_ets/table.{type EtsError, type Table}
 import snippets/guide_caching_entry.{type Entry, encode_entry, entry_decoder}
 
 pub fn create_busy_profile_cache(
   name: String,
 ) -> Result(Table(String, Entry), EtsError) {
-  config.new(name)
-  |> config.key_string()
-  |> config.value(encode_entry, entry_decoder())
+  new(name)
+  |> set_string_key()
+  |> value(encode_entry, entry_decoder())
   // Many request processes read at the same time
-  |> config.read_concurrency(True)
+  |> set_read_concurrency(True)
   // Any process can write, so every request handler can fill the cache
-  |> config.access(config.access_public())
-  |> config.create()
+  |> access(access_public())
+  |> create()
 }
 ```
 
@@ -315,8 +316,8 @@ Each setting is a trade, so choose by what your table does:
 
 | Your situation | Use | Why |
 |:---|:---|:---|
-| Many processes read at the same time, writes are rare | `config.read_concurrency(True)` | Readers do not wait for each other. Writes cost a little more. |
-| Many processes write at the same time, to different keys | `config.write_concurrency(True)` | Writers to different keys do not wait for each other. It helps most when the keys spread out. |
+| Many processes read at the same time, writes are rare | `config.set_read_concurrency(True)` | Readers do not wait for each other. Writes cost a little more. |
+| Many processes write at the same time, to different keys | `config.set_write_concurrency(True)` | Writers to different keys do not wait for each other. It helps most when the keys spread out. |
 | Large values that compress well, such as HTML or JSON text | `config.compressed(True)` | The table uses less memory. Each read and write costs more CPU. |
 | Any process may write, such as request handlers that fill the cache | `config.access(config.access_public())` | This is the default. The line above only makes the choice visible. |
 | Only the owner writes, every process reads | `config.access(config.access_protected())` | Writes from other processes return `Error(OperationFailed(...))`. [Counting events](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/counting.md) uses this. |
@@ -335,67 +336,66 @@ The tuple encoding of Step 1 is the fastest, but it is not the only way. Pick by
 
 Here is the JSON way. dream_ets does not depend on `gleam_json`, so add it to your project first with `gleam add gleam_json`:
 
-### Store a user as a JSON string <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/custom_types.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Store a user as a JSON string <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/custom_types.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/config
-import dream_ets/operations
-import dream_ets/table
-import gleam/dynamic
-import gleam/dynamic/decode
-import gleam/json
-import gleam/option
-import gleam/result
-import gleam/string
+import dream_ets/config.{create, new, set_string_key, value}
+import dream_ets/operations.{get, set}
+import dream_ets/table.{type EtsError, OperationFailed}
+import gleam/dynamic.{type Dynamic}
+import gleam/dynamic/decode.{type Decoder, failure, field, success, then}
+import gleam/json.{object, parse, to_string}
+import gleam/option.{None, Some}
+import gleam/result.{try}
+import gleam/string.{inspect}
 
 pub type User {
   User(name: String, email: String)
 }
 
-fn encode_user(user: User) -> dynamic.Dynamic {
-  json.object([
+pub fn store_custom_type() -> Result(String, EtsError) {
+  use users <- try(
+    new("users")
+    |> set_string_key()
+    |> value(encode_user, decode_user())
+    |> create(),
+  )
+
+  let user = User(name: "Alice", email: "alice@example.com")
+  use _ <- try(set(users, "alice", user))
+
+  use retrieved <- try(get(users, "alice"))
+
+  case retrieved {
+    Some(stored_user) ->
+      Ok(stored_user.name <> " <" <> stored_user.email <> ">")
+    None -> Error(OperationFailed("User not found"))
+  }
+}
+
+fn encode_user(user: User) -> Dynamic {
+  object([
     #("name", json.string(user.name)),
     #("email", json.string(user.email)),
   ])
-  |> json.to_string
+  |> to_string
   |> dynamic.string
 }
 
-fn decode_user() -> decode.Decoder(User) {
+fn decode_user() -> Decoder(User) {
   decode.string
-  |> decode.then(fn(json_text) {
-    case json.parse(json_text, user_from_json()) {
-      Ok(user) -> decode.success(user)
-      Error(error) ->
-        decode.failure(User("", ""), "User JSON: " <> string.inspect(error))
+  |> then(fn(json_text) {
+    case parse(json_text, user_from_json()) {
+      Ok(user) -> success(user)
+      Error(error) -> failure(User("", ""), "User JSON: " <> inspect(error))
     }
   })
 }
 
-fn user_from_json() -> decode.Decoder(User) {
-  use name <- decode.field("name", decode.string)
-  use email <- decode.field("email", decode.string)
-  decode.success(User(name: name, email: email))
-}
-
-pub fn store_custom_type() -> Result(String, table.EtsError) {
-  use users <- result.try(
-    config.new("users")
-    |> config.key_string()
-    |> config.value(encode_user, decode_user())
-    |> config.create(),
-  )
-
-  let user = User(name: "Alice", email: "alice@example.com")
-  use _ <- result.try(operations.set(users, "alice", user))
-
-  use retrieved <- result.try(operations.get(users, "alice"))
-
-  case retrieved {
-    option.Some(stored_user) ->
-      Ok(stored_user.name <> " <" <> stored_user.email <> ">")
-    option.None -> Error(table.OperationFailed("User not found"))
-  }
+fn user_from_json() -> Decoder(User) {
+  use name <- field("name", decode.string)
+  use email <- field("email", decode.string)
+  success(User(name: name, email: email))
 }
 ```
 
@@ -413,7 +413,7 @@ The failure you will meet most in a cache is an entry that does not decode. A `D
 
 When an older version stored a plain `String` where the cache now expects an `Entry` tuple, `operations.get(cache, "user:1")` returns:
 
-### The error for an entry in an old format <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/outputs/guide_caching_decode_error.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The error for an entry in an old format <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/outputs/guide_caching_decode_error.txt"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```text
 Error(DecodeError(DecodeError("Indexable", "String", [])))
@@ -427,7 +427,7 @@ The other errors are the ones every table has: `TableNotFound` when the owner pr
 
 Because `lookup` and `get_profile` take the time and the loader as parameters, a test controls both. Make a table with a name of its own, put an entry in it at a fixed time, and read at another time. Tests often run at the same time, and table names are global, so each test gets its own table name. This module uses [dream_test](https://hexdocs.pm/dream_test), which [Getting started](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/getting-started.md#test-your-code) shows how to add:
 
-### Test the cache with fixed times and a stub loader <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_caching_testing.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Test the cache with fixed times and a stub loader <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_caching_testing.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
 import dream_test/matchers.{be_equal, or_fail_with, should}
@@ -437,10 +437,6 @@ import gleam/option.{None}
 import snippets/guide_caching_entry.{type Profile, Profile, create_profile_cache}
 import snippets/guide_caching_lookup.{lookup, remember}
 import snippets/guide_caching_read_through.{get_profile}
-
-fn database_down(_user_id: String) -> Result(Profile, String) {
-  Error("database is down")
-}
 
 pub fn tests() -> TestSuite {
   let ada = Profile(name: "Ada", plan: "pro")
@@ -475,6 +471,10 @@ pub fn tests() -> TestSuite {
     }),
   ])
 }
+
+fn database_down(_user_id: String) -> Result(Profile, String) {
+  Error("database is down")
+}
 ```
 
 The first test checks expiry without a clock. The second one checks that a fresh entry still answers when the source fails. The stub loader `database_down` would make the test fail if `get_profile` called it.
@@ -483,11 +483,11 @@ To test the decode path, write an old entry through a second view of the same ta
 
 ## Common pitfalls
 
-**A cache that only grows.** *Symptom:* memory use climbs for days. *Fix:* `lookup` removes stale entries only when something reads them. Clear the table now and then with `operations.delete_all_objects`, or remove the stale entries on a timer with `operations.to_list` and `operations.delete`.
+**A cache that only grows.** *Symptom:* memory use climbs for days. *Fix:* `lookup` removes stale entries only when something reads them. Clear the table now and then with `operations.delete_all_objects`, or remove the stale entries on a timer with `operations.get_pairs` and `operations.delete`.
 
 **Many processes load the same key at once.** *Symptom:* when a popular entry expires, the database gets the same query from every request at the same moment. *Fix:* `get_profile` does not stop two processes from loading the same miss. If that load is expensive, let only one process load it, with a lock from [Locks and work queues](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/locks-and-queues.md), and let the others use the old entry or wait.
 
-**Calling `keys`, `values` or `to_list` on each request.** *Symptom:* requests get slower as the cache grows. *Fix:* these walk the whole table. If you only need the number of entries, call `operations.size`, which does not walk the table.
+**Calling `keys`, `values` or `get_pairs` on each request.** *Symptom:* requests get slower as the cache grows. *Fix:* these walk the whole table. If you only need the number of entries, call `operations.size`, which does not walk the table.
 
 **Changing the encoder without a plan for old entries.** *Symptom:* `DecodeError` after a deploy. *Fix:* treat a decode failure as a miss, as `lookup` does, or clear the table when the new version starts.
 
@@ -500,4 +500,4 @@ To test the decode path, write an old entry through a second view of the same ta
 - [Locks and work queues](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/locks-and-queues.md): let only one process load a missing entry.
 - [Saving a table to disk](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/saving-to-disk.md): keep a warm cache across restarts.
 - [Settings and errors reference](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/settings-and-errors.md): every table setting with its default.
-- [API reference on HexDocs](https://hexdocs.pm/dream_ets/dream_ets/operations.html): `set`, `get`, `delete`, `keys`, `values`, `to_list`, `size` and the rest.
+- [API reference on HexDocs](https://hexdocs.pm/dream_ets/dream_ets/operations.html): `set`, `get`, `delete`, `keys`, `values`, `get_pairs`, `size` and the rest.

@@ -2,62 +2,61 @@
 ////
 //// Example snippet showing how to store custom types using JSON strings.
 
-import dream_ets/config
-import dream_ets/operations
-import dream_ets/table
-import gleam/dynamic
-import gleam/dynamic/decode
-import gleam/json
-import gleam/option
-import gleam/result
-import gleam/string
+import dream_ets/config.{create, new, set_string_key, value}
+import dream_ets/operations.{get, set}
+import dream_ets/table.{type EtsError, OperationFailed}
+import gleam/dynamic.{type Dynamic}
+import gleam/dynamic/decode.{type Decoder, failure, field, success, then}
+import gleam/json.{object, parse, to_string}
+import gleam/option.{None, Some}
+import gleam/result.{try}
+import gleam/string.{inspect}
 
 pub type User {
   User(name: String, email: String)
 }
 
-fn encode_user(user: User) -> dynamic.Dynamic {
-  json.object([
+pub fn store_custom_type() -> Result(String, EtsError) {
+  use users <- try(
+    new("users")
+    |> set_string_key()
+    |> value(encode_user, decode_user())
+    |> create(),
+  )
+
+  let user = User(name: "Alice", email: "alice@example.com")
+  use _ <- try(set(users, "alice", user))
+
+  use retrieved <- try(get(users, "alice"))
+
+  case retrieved {
+    Some(stored_user) ->
+      Ok(stored_user.name <> " <" <> stored_user.email <> ">")
+    None -> Error(OperationFailed("User not found"))
+  }
+}
+
+fn encode_user(user: User) -> Dynamic {
+  object([
     #("name", json.string(user.name)),
     #("email", json.string(user.email)),
   ])
-  |> json.to_string
+  |> to_string
   |> dynamic.string
 }
 
-fn decode_user() -> decode.Decoder(User) {
+fn decode_user() -> Decoder(User) {
   decode.string
-  |> decode.then(fn(json_text) {
-    case json.parse(json_text, user_from_json()) {
-      Ok(user) -> decode.success(user)
-      Error(error) ->
-        decode.failure(User("", ""), "User JSON: " <> string.inspect(error))
+  |> then(fn(json_text) {
+    case parse(json_text, user_from_json()) {
+      Ok(user) -> success(user)
+      Error(error) -> failure(User("", ""), "User JSON: " <> inspect(error))
     }
   })
 }
 
-fn user_from_json() -> decode.Decoder(User) {
-  use name <- decode.field("name", decode.string)
-  use email <- decode.field("email", decode.string)
-  decode.success(User(name: name, email: email))
-}
-
-pub fn store_custom_type() -> Result(String, table.EtsError) {
-  use users <- result.try(
-    config.new("users")
-    |> config.key_string()
-    |> config.value(encode_user, decode_user())
-    |> config.create(),
-  )
-
-  let user = User(name: "Alice", email: "alice@example.com")
-  use _ <- result.try(operations.set(users, "alice", user))
-
-  use retrieved <- result.try(operations.get(users, "alice"))
-
-  case retrieved {
-    option.Some(stored_user) ->
-      Ok(stored_user.name <> " <" <> stored_user.email <> ">")
-    option.None -> Error(table.OperationFailed("User not found"))
-  }
+fn user_from_json() -> Decoder(User) {
+  use name <- field("name", decode.string)
+  use email <- field("email", decode.string)
+  success(User(name: name, email: email))
 }

@@ -2,10 +2,10 @@
 ////
 //// A lock that only one owner can hold at a time.
 
-import dream_ets/operations
+import dream_ets/operations.{add_if_absent, delete, get, member}
 import dream_ets/table.{type EtsError, type Table}
 import gleam/option.{Some}
-import gleam/result
+import gleam/result.{replace, try}
 
 /// Takes the lock on `resource` for `owner`. Returns `Ok(False)` when
 /// another owner holds it.
@@ -14,7 +14,7 @@ pub fn try_lock(
   resource: String,
   owner: String,
 ) -> Result(Bool, EtsError) {
-  operations.insert_new(locks, resource, owner)
+  add_if_absent(locks, resource, owner)
 }
 
 /// Releases the lock, but only when `owner` holds it. Returns `Ok(False)`
@@ -24,16 +24,16 @@ pub fn unlock(
   resource: String,
   owner: String,
 ) -> Result(Bool, EtsError) {
-  use holder <- result.try(operations.get(locks, resource))
+  use holder <- try(get(locks, resource))
   case holder == Some(owner) {
-    True -> operations.delete(locks, resource) |> result.replace(True)
+    True -> delete(locks, resource) |> replace(True)
     False -> Ok(False)
   }
 }
 
-pub fn is_locked(
+pub fn get_lock_status(
   locks: Table(String, String),
   resource: String,
 ) -> Result(Bool, EtsError) {
-  operations.member(locks, resource)
+  member(locks, resource)
 }

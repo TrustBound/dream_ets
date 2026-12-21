@@ -3,19 +3,22 @@
 //// A work queue in an ordered_set table. Each job is claimed by one worker
 //// only, even when workers claim at the same time.
 
-import dream_ets/config
-import dream_ets/operations
+import dream_ets/config.{
+  create, new, set_string_key, set_string_value, set_table_type,
+  table_type_ordered_set,
+}
+import dream_ets/operations.{keys, set, take}
 import dream_ets/table.{type EtsError, type Table}
 import gleam/option.{type Option, None, Some}
-import gleam/result
+import gleam/result.{try}
 
 pub fn create_queue(name: String) -> Result(Table(String, String), EtsError) {
-  config.new(name)
+  new(name)
   // Keys stay sorted, so the oldest job id comes first
-  |> config.table_type(config.table_type_ordered_set())
-  |> config.key_string()
-  |> config.value_string()
-  |> config.create()
+  |> set_table_type(table_type_ordered_set())
+  |> set_string_key()
+  |> set_string_value()
+  |> create()
 }
 
 pub fn add_job(
@@ -23,14 +26,14 @@ pub fn add_job(
   job_id: String,
   job: String,
 ) -> Result(Nil, EtsError) {
-  operations.set(queue, job_id, job)
+  set(queue, job_id, job)
 }
 
 /// Removes and returns the first job that no other worker took.
 pub fn claim_next(
   queue: Table(String, String),
 ) -> Result(Option(#(String, String)), EtsError) {
-  use job_ids <- result.try(operations.keys(queue))
+  use job_ids <- try(keys(queue))
   claim_first(queue, job_ids)
 }
 
@@ -42,7 +45,7 @@ fn claim_first(
     [] -> Ok(None)
     [job_id, ..rest] -> {
       // take reads and removes in one step, so only one worker gets the job
-      use taken <- result.try(operations.take(queue, job_id))
+      use taken <- try(take(queue, job_id))
       claimed_or_next(queue, job_id, taken, rest)
     }
   }

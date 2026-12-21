@@ -41,24 +41,24 @@ A loaded table belongs to the process that loads it, the same as a created one. 
 
 `operations.save_to_file(table, path)` writes every entry of the table to the file, and returns `Ok(Nil)`:
 
-### Save a table to a file <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_saving_save.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Save a table to a file <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_saving_save.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/config
-import dream_ets/operations
+import dream_ets/config.{create, new, set_string_key, set_string_value}
+import dream_ets/operations.{save_to_file, set}
 import dream_ets/table.{type EtsError}
-import gleam/result
+import gleam/result.{try}
 
 pub fn save_settings(name: String, path: String) -> Result(Nil, EtsError) {
-  use settings <- result.try(
-    config.new(name)
-    |> config.key_string()
-    |> config.value_string()
-    |> config.create(),
+  use settings <- try(
+    new(name)
+    |> set_string_key()
+    |> set_string_value()
+    |> create(),
   )
-  use Nil <- result.try(operations.set(settings, "theme", "dark"))
-  use Nil <- result.try(operations.set(settings, "language", "en"))
-  operations.save_to_file(settings, path)
+  use Nil <- try(set(settings, "theme", "dark"))
+  use Nil <- try(set(settings, "language", "en"))
+  save_to_file(settings, path)
 }
 ```
 
@@ -70,31 +70,31 @@ The file uses the Erlang `ets:tab2file` format. It stores the table name, the ta
 
 `operations.load_from_file(path)` reads the file and creates the table again, with the name and the entries it had. It returns a raw table reference, because the file does not know your Gleam types. `table.new_table` gives the loaded table its types:
 
-### Load a saved table, or start empty <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_saving_load.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Load a saved table, or start empty <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_saving_load.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/config
-import dream_ets/encoders
-import dream_ets/operations
-import dream_ets/table.{type EtsError, type Table, OperationFailed}
-import gleam/result
-import gleam/string
+import dream_ets/config.{create, new, set_string_key, set_string_value}
+import dream_ets/encoders.{string_decoder, string_encoder}
+import dream_ets/operations.{load_from_file}
+import dream_ets/table.{type EtsError, type Table, OperationFailed, new_table}
+import gleam/result.{map}
+import gleam/string.{contains}
 
 /// Loads the file and gives the table its key and value types.
 pub fn load_settings(
   name: String,
   path: String,
 ) -> Result(Table(String, String), EtsError) {
-  use table_ref <- result.map(operations.load_from_file(path))
+  use table_ref <- map(load_from_file(path))
   // The file holds the entries, but not the Gleam types. Give them here.
-  table.new_table(
+  new_table(
     table_ref,
     // The name only labels the value. The file sets the real name.
     name,
-    encoders.string_encoder,
-    encoders.string_decoder(),
-    encoders.string_encoder,
-    encoders.string_decoder(),
+    string_encoder,
+    string_decoder(),
+    string_encoder,
+    string_decoder(),
   )
 }
 
@@ -106,20 +106,26 @@ pub fn load_or_create_settings(
   case load_settings(name, path) {
     Ok(settings) -> Ok(settings)
     // On the first start there is no file yet
-    Error(OperationFailed(reason)) ->
-      case string.contains(reason, "enoent") {
-        True -> create_settings(name)
-        False -> Error(OperationFailed(reason))
-      }
+    Error(OperationFailed(reason)) -> recover_from_missing_file(name, reason)
     Error(error) -> Error(error)
   }
 }
 
 fn create_settings(name: String) -> Result(Table(String, String), EtsError) {
-  config.new(name)
-  |> config.key_string()
-  |> config.value_string()
-  |> config.create()
+  new(name)
+  |> set_string_key()
+  |> set_string_value()
+  |> create()
+}
+
+fn recover_from_missing_file(
+  name: String,
+  reason: String,
+) -> Result(Table(String, String), EtsError) {
+  case contains(reason, "enoent") {
+    True -> create_settings(name)
+    False -> Error(OperationFailed(reason))
+  }
 }
 ```
 
@@ -134,30 +140,30 @@ There are two functions here, for two jobs:
 
 Now put the pieces together. This function stores a value, saves, deletes the table as a stop of the program would, and loads again:
 
-### Keep a value across a restart <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_saving_restart.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Keep a value across a restart <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_saving_restart.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/helpers
-import dream_ets/operations
+import dream_ets/helpers.{create_string_table}
+import dream_ets/operations.{delete_table, get, save_to_file, set}
 import dream_ets/table.{type EtsError}
 import gleam/option.{type Option}
-import gleam/result
+import gleam/result.{try}
 import snippets/guide_saving_load.{load_or_create_settings}
 
 pub fn survive_a_restart(path: String) -> Result(Option(String), EtsError) {
-  use before <- result.try(load_or_create_settings("restart_settings", path))
-  use Nil <- result.try(operations.set(before, "theme", "dark"))
-  use Nil <- result.try(operations.save_to_file(before, path))
+  use before <- try(load_or_create_settings("restart_settings", path))
+  use Nil <- try(set(before, "theme", "dark"))
+  use Nil <- try(save_to_file(before, path))
   // The program stops, and its tables go with it
-  use Nil <- result.try(operations.delete_table(before))
-  use after <- result.try(load_or_create_settings("restart_settings", path))
-  operations.get(after, "theme")
+  use Nil <- try(delete_table(before))
+  use after <- try(load_or_create_settings("restart_settings", path))
+  get(after, "theme")
 }
 
 /// Saves a table to a directory that does not exist.
 pub fn save_to_missing_directory() -> Result(Nil, EtsError) {
-  use settings <- result.try(helpers.new_string_table("unsaved_settings"))
-  operations.save_to_file(settings, "/no/such/directory/settings.ets")
+  use settings <- try(create_string_table("unsaved_settings"))
+  save_to_file(settings, "/no/such/directory/settings.ets")
 }
 ```
 
@@ -198,10 +204,10 @@ The last one is the quiet failure. When the file came from a counter table and y
 
 Test your start-up code with files under `build/`, and with a name of its own for each test's table. Tests often run at the same time, and table names are global. This test module uses [dream_test](https://hexdocs.pm/dream_test), which [Getting started](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/getting-started.md#test-your-code) shows how to add:
 
-### Test the first start with no file <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_saving_testing.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Test the first start with no file <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_saving_testing.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/operations
+import dream_ets/operations.{size}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{describe, it}
@@ -218,7 +224,7 @@ pub fn tests() -> TestSuite {
         load_or_create_settings("settings_test_missing", path)
 
       // Assert
-      operations.size(settings)
+      size(settings)
       |> should
       |> be_equal(Ok(0))
       |> or_fail_with("Expected an empty table")

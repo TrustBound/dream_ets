@@ -42,24 +42,24 @@ Each example in this guide is a complete module. Put it in `src/`, call its publ
 
 You create a table with the builder in `dream_ets/config`. Start with `config.new(name)`, say how to store the keys and the values, and call `config.create()`. Then use the functions in `dream_ets/operations` to store and read values:
 
-### Create a table and read a value back <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_getting_started_first_table.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Create a table and read a value back <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_getting_started_first_table.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/config
-import dream_ets/operations
+import dream_ets/config.{create, new, set_string_key, set_string_value}
+import dream_ets/operations.{get, set}
 import dream_ets/table.{type EtsError}
 import gleam/option.{type Option}
-import gleam/result
+import gleam/result.{try}
 
 pub fn first_table() -> Result(Option(String), EtsError) {
-  use names <- result.try(
-    config.new("user_names")
-    |> config.key_string()
-    |> config.value_string()
-    |> config.create(),
+  use names <- try(
+    new("user_names")
+    |> set_string_key()
+    |> set_string_value()
+    |> create(),
   )
-  use Nil <- result.try(operations.set(names, "user:1", "Alice"))
-  operations.get(names, "user:1")
+  use Nil <- try(set(names, "user:1", "Alice"))
+  get(names, "user:1")
 }
 ```
 
@@ -68,7 +68,7 @@ pub fn first_table() -> Result(Option(String), EtsError) {
 Here is what each part does:
 
 - `config.new("user_names")` starts a configuration. The name is the name of the ETS table, and it must be unique in the whole Erlang node.
-- `config.key_string()` and `config.value_string()` make this a `Table(String, String)`. The compiler now refuses `operations.set(names, 1, "Alice")`, because `1` is not a `String`.
+- `config.set_string_key()` and `config.set_string_value()` make this a `Table(String, String)`. The compiler now refuses `operations.set(names, 1, "Alice")`, because `1` is not a `String`.
 - `config.create()` makes the table. It returns a `Result`, because ETS can refuse, for example when a table with that name exists already.
 - `operations.set` stores the value under the key. If the key has a value already, `set` replaces it. (This table is a `set`, the default type. A `bag` table adds the value instead, as the [reference](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/settings-and-errors.md#table-types) shows.)
 - `operations.get` returns `Ok(Some(value))` for a stored key, and `Ok(None)` for a key that is not in the table. `get(names, "user:2")` returns `Ok(None)`.
@@ -81,33 +81,31 @@ Two more operations that you will use all the time: `operations.delete(table, ke
 
 A `Table` value is only a reference to the ETS table. You can pass it to any process, and every process reads and writes the same data. This function starts three processes that each write one key at the same time:
 
-### Write to one table from three processes <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_getting_started_share.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Write to one table from three processes <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_getting_started_share.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/operations
+import dream_ets/operations.{set}
 import dream_ets/table.{type EtsError, type Table}
-import gleam/erlang/process
-import gleam/list
-import gleam/result
-import gleam/string
+import gleam/erlang/process.{new_subject, receive_forever, send, spawn}
+import gleam/list.{each, sort, try_map}
+import gleam/result.{map, try}
+import gleam/string.{compare}
 
 pub fn write_from_three_processes(
   names: Table(String, String),
 ) -> Result(List(String), EtsError) {
-  let finished = process.new_subject()
+  let finished = new_subject()
   let users = ["ada", "grace", "linus"]
-  list.each(users, fn(user) {
-    process.spawn(fn() {
+  each(users, fn(user) {
+    spawn(fn() {
       // The Table value works in any process. It is only a reference.
-      process.send(finished, operations.set(names, "user:" <> user, user))
+      send(finished, set(names, "user:" <> user, user))
     })
   })
   // Wait for one result from each process
-  use _ <- result.try(
-    list.try_map(users, fn(_) { process.receive_forever(finished) }),
-  )
-  use keys <- result.map(operations.keys(names))
-  list.sort(keys, string.compare)
+  use _ <- try(try_map(users, fn(_) { receive_forever(finished) }))
+  use keys <- map(operations.keys(names))
+  sort(keys, compare)
 }
 ```
 
@@ -119,22 +117,20 @@ Each `set` is one ETS operation, so writes from different processes never mix up
 
 Every ETS table has an owner: the process that created it. **When the owner process stops, ETS deletes the table**, with all its data. This catches people out, because a table works fine until the process that made it finishes. Here is a table created in a process that stops right away:
 
-### A table goes away with its owner <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_getting_started_owner.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### A table goes away with its owner <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_getting_started_owner.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/helpers
-import dream_ets/operations
+import dream_ets/helpers.{create_string_table}
+import dream_ets/operations.{get}
 import dream_ets/table.{type EtsError, type Table}
-import gleam/erlang/process
+import gleam/erlang/process.{new_subject, receive_forever, send, sleep, spawn}
 import gleam/option.{type Option}
 
 /// Wrong: creates the table in a process that stops right afterwards.
 pub fn create_in_short_process() -> Result(Option(String), EtsError) {
-  let created = process.new_subject()
-  process.spawn(fn() {
-    process.send(created, helpers.new_string_table("short_lived_names"))
-  })
-  case process.receive_forever(created) {
+  let created = new_subject()
+  spawn(fn() { send(created, create_string_table("short_lived_names")) })
+  case receive_forever(created) {
     Ok(names) -> read_after_owner_stopped(names)
     Error(error) -> Error(error)
   }
@@ -144,8 +140,8 @@ fn read_after_owner_stopped(
   names: Table(String, String),
 ) -> Result(Option(String), EtsError) {
   // Give the owner time to stop
-  process.sleep(50)
-  operations.get(names, "user:1")
+  sleep(50)
+  get(names, "user:1")
 }
 ```
 
@@ -153,16 +149,16 @@ fn read_after_owner_stopped(
 
 So create your tables in a process that runs as long as your program does. The usual place is `main`, before you start your web server or your workers. Create them all in one function, keep them in a record, and pass the record to the code that needs them:
 
-### Create the tables of a program at start-up <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_getting_started_tables.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Create the tables of a program at start-up <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_getting_started_tables.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/config
-import dream_ets/helpers
-import dream_ets/operations
+import dream_ets/config.{create, new, set_string_key, set_string_value}
+import dream_ets/helpers.{create_counter, increment}
+import dream_ets/operations.{get}
 import dream_ets/table.{type EtsError, type Table}
-import gleam/int
-import gleam/option
-import gleam/result
+import gleam/int.{to_string}
+import gleam/option.{unwrap}
+import gleam/result.{map, try}
 
 pub type Tables {
   Tables(names: Table(String, String), page_views: Table(String, Int))
@@ -171,23 +167,23 @@ pub type Tables {
 /// Call this one time, from the process that runs for the whole life of
 /// the program, such as `main`.
 pub fn create_tables() -> Result(Tables, EtsError) {
-  use names <- result.try(
-    config.new("app_user_names")
-    |> config.key_string()
-    |> config.value_string()
-    |> config.create(),
+  use names <- try(
+    new("app_user_names")
+    |> set_string_key()
+    |> set_string_value()
+    |> create(),
   )
-  use page_views <- result.try(helpers.new_counter("app_page_views"))
+  use page_views <- try(create_counter("app_page_views"))
   Ok(Tables(names: names, page_views: page_views))
 }
 
 /// A request handler. It runs in its own process and gets the tables as
 /// an argument.
 pub fn greet(tables: Tables, user_id: String) -> Result(String, EtsError) {
-  use views <- result.try(helpers.increment(tables.page_views, "/greet"))
-  use name <- result.map(operations.get(tables.names, user_id))
-  let name = option.unwrap(name, "stranger")
-  "Hello, " <> name <> ". Views of this page: " <> int.to_string(views)
+  use views <- try(increment(tables.page_views, "/greet"))
+  use name <- map(get(tables.names, user_id))
+  let name = unwrap(name, "stranger")
+  "Hello, " <> name <> ". Views of this page: " <> to_string(views)
 }
 ```
 
@@ -199,29 +195,31 @@ If a supervised process owns a table and the supervisor restarts it, the new pro
 
 ## Step 4: Choose the key and value types
 
-`key_string()` and `value_string()` are shortcuts. For other types, give `config.key` and `config.value` an encoder (a function from your type to `Dynamic`) and a decoder (a `Decoder` back to your type). `dream_ets/encoders` has both for `String`, `Int`, `Float` and `Bool`:
+`set_string_key()` and `set_string_value()` are shortcuts. For other types, give `config.key` and `config.value` an encoder (a function from your type to `Dynamic`) and a decoder (a `Decoder` back to your type). `dream_ets/encoders` has both for `String`, `Int`, `Float` and `Bool`:
 
-### A table of prices by product id <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_getting_started_types.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### A table of prices by product id <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_getting_started_types.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/config
-import dream_ets/encoders
-import dream_ets/operations
+import dream_ets/config.{create, key, new, value}
+import dream_ets/encoders.{
+  float_decoder, float_encoder, int_decoder, int_encoder,
+}
+import dream_ets/operations.{get, set}
 import dream_ets/table.{type EtsError, type Table}
 import gleam/option.{type Option}
-import gleam/result
+import gleam/result.{try}
 
 pub fn create_prices() -> Result(Table(Int, Float), EtsError) {
-  config.new("product_prices")
-  |> config.key(encoders.int_encoder, encoders.int_decoder())
-  |> config.value(encoders.float_encoder, encoders.float_decoder())
-  |> config.create()
+  new("product_prices")
+  |> key(int_encoder, int_decoder())
+  |> value(float_encoder, float_decoder())
+  |> create()
 }
 
 pub fn price_of_product_42() -> Result(Option(Float), EtsError) {
-  use prices <- result.try(create_prices())
-  use Nil <- result.try(operations.set(prices, 42, 9.99))
-  operations.get(prices, 42)
+  use prices <- try(create_prices())
+  use Nil <- try(set(prices, 42, 9.99))
+  get(prices, 42)
 }
 ```
 
@@ -231,9 +229,9 @@ Pick the shortest way that gives you the types you need:
 
 | Your table | Use | Why |
 |:---|:---|:---|
-| `String` keys, `String` values | `helpers.new_string_table(name)` | One call, with the default settings. |
-| `String` keys, `Int` counts | `helpers.new_counter(name)` | One call, and it works with `helpers.increment`. |
-| Built-in types with other settings | `config.new(name)` with `key_string()`, `value_string()` or `counter()` | The builder also takes the settings that the [reference](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/settings-and-errors.md) lists. |
+| `String` keys, `String` values | `helpers.create_string_table(name)` | One call, with the default settings. |
+| `String` keys, `Int` counts | `helpers.create_counter(name)` | One call, and it works with `helpers.increment`. |
+| Built-in types with other settings | `config.new(name)` with `set_string_key()`, `set_string_value()` or `counter()` | The builder also takes the settings that the [reference](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/settings-and-errors.md) lists. |
 | `Int`, `Float` or `Bool` keys or values | `config.key` and `config.value` with `encoders.int_encoder`, `encoders.float_encoder`, `encoders.bool_encoder` and their decoders | The encoders store the value as the Erlang term of the same type. |
 | Your own type | `config.value` with your own encoder and decoder | The [Caching data in memory](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/caching.md) guide shows how. |
 
@@ -243,10 +241,10 @@ The encoder runs on each write and the decoder on each read. A decoder that fail
 
 Every function returns `Error` instead of crashing your process. This function turns each result of a lookup into a message for your log:
 
-### Turn each result of a lookup into a message <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_getting_started_errors.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Turn each result of a lookup into a message <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_getting_started_errors.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/operations
+import dream_ets/operations.{get}
 import dream_ets/table.{
   type Table, DecodeError, InvalidKey, InvalidValue, OperationFailed,
   TableAlreadyExists, TableNotFound,
@@ -254,7 +252,7 @@ import dream_ets/table.{
 import gleam/option.{None, Some}
 
 pub fn describe_lookup(names: Table(String, String), key: String) -> String {
-  case operations.get(names, key) {
+  case get(names, key) {
     Ok(Some(name)) -> "Found " <> name
     Ok(None) -> "No name for " <> key
     Error(TableNotFound) -> "The table is gone. Did its owner process stop?"
@@ -274,7 +272,7 @@ Here is what each error means, and what you will see:
 - `DecodeError(error)`: the stored value does not decode with the decoder of the table. That happens when two `Table` values with different types point to one ETS table, or when a table is loaded from a file that an older version of your program saved. For an `Int` in a table of `String` values, the message is `The stored value is not a String: Int`.
 - `OperationFailed(reason)`: ETS refused the operation. The usual reason is access: another process reads a `private` table, or writes a `protected` one. The message is then `ETS refused the lookup: ETS refused the operation: badarg`.
 - `TableAlreadyExists`: `config.create` found a table with the same name. Create each table one time, and give each one its own name.
-- `InvalidKey` and `InvalidValue`: `config.create` got a configuration with no key encoder or no value encoder. Add `key_string()`, `value_string()`, `key(...)` or `value(...)`.
+- `InvalidKey` and `InvalidValue`: `config.create` got a configuration with no key encoder or no value encoder. Add `set_string_key()`, `set_string_value()`, `key(...)` or `value(...)`.
 
 The [Settings and errors reference](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/settings-and-errors.md) lists which function returns which error.
 
@@ -286,19 +284,19 @@ Write your functions so that they take a table as a parameter, as `greet` does. 
 
 This test module uses [dream_test](https://hexdocs.pm/dream_test). Add it as a dev dependency first, with the same version range that this package tests with. These are the lines of this package's own `gleam.toml`:
 
-### The dream_test dev dependency <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/gleam.toml#L26-L27"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### The dream_test dev dependency <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/gleam.toml#L26-L27"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```toml
 [dev-dependencies]
 dream_test = ">= 3.0.0 and < 4.0.0"
 ```
 
-### Test greet with tables made for each test <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/test/snippets/guide_getting_started_testing.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Test greet with tables made for each test <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/test/snippets/guide_getting_started_testing.gleam"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```gleam
-import dream_ets/config
-import dream_ets/helpers
-import dream_ets/operations
+import dream_ets/config.{create, new, set_string_key, set_string_value}
+import dream_ets/helpers.{create_counter, create_string_table}
+import dream_ets/operations.{set}
 import dream_test/matchers.{be_equal, or_fail_with, should}
 import dream_test/suite.{type TestSuite}
 import dream_test/unit.{describe, it}
@@ -310,12 +308,12 @@ pub fn tests() -> TestSuite {
       // Arrange
       // Each test gets tables with names of its own
       let assert Ok(names) =
-        config.new("greet_test_known_names")
-        |> config.key_string()
-        |> config.value_string()
-        |> config.create()
-      let assert Ok(page_views) = helpers.new_counter("greet_test_known_views")
-      let assert Ok(Nil) = operations.set(names, "user:1", "Alice")
+        new("greet_test_known_names")
+        |> set_string_key()
+        |> set_string_value()
+        |> create()
+      let assert Ok(page_views) = create_counter("greet_test_known_views")
+      let assert Ok(Nil) = set(names, "user:1", "Alice")
       let tables = Tables(names: names, page_views: page_views)
 
       // Act
@@ -329,10 +327,8 @@ pub fn tests() -> TestSuite {
     }),
     it("greets an unknown user as a stranger", fn() {
       // Arrange
-      let assert Ok(names) =
-        helpers.new_string_table("greet_test_unknown_names")
-      let assert Ok(page_views) =
-        helpers.new_counter("greet_test_unknown_views")
+      let assert Ok(names) = create_string_table("greet_test_unknown_names")
+      let assert Ok(page_views) = create_counter("greet_test_unknown_views")
       let tables = Tables(names: names, page_views: page_views)
 
       // Act
@@ -352,7 +348,7 @@ Each test builds a `Tables` record from tables with names of its own, so the two
 
 Run the tests with `gleam test`. CI runs the tests of this package with the same command:
 
-### Run the tests <a href="https://github.com/TrustBound/dream_ets/blob/3.1.0/scripts/check.sh#L8"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+### Run the tests <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/scripts/check.sh#L8"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```bash
 gleam test
@@ -366,7 +362,7 @@ gleam test
 
 **Table names from user input.** *Symptom:* memory grows, or `config.create` returns `Error(OperationFailed("ETS rejected the table name: system_limit"))`. *Fix:* each table name becomes an Erlang atom, and the runtime never frees atoms. A name also cannot be longer than 255 characters. Use a fixed set of tables, and put user data in the keys.
 
-**Expecting the keys in order.** *Symptom:* `operations.keys` or `operations.to_list` returns the keys in a different order than you stored them. *Fix:* a `set` table has no order. Sort the list, or use an `ordered_set` table, which returns its keys in ascending order.
+**Expecting the keys in order.** *Symptom:* `operations.keys` or `operations.get_pairs` returns the keys in a different order than you stored them. *Fix:* a `set` table has no order. Sort the list, or use an `ordered_set` table, which returns its keys in ascending order.
 
 **Expecting the data to survive a restart.** *Symptom:* every table is empty after the program starts again. *Fix:* ETS keeps data in memory only. Save the tables you need, as [Saving a table to disk](https://github.com/TrustBound/dream_ets/blob/main/docs/guides/saving-to-disk.md) shows.
 

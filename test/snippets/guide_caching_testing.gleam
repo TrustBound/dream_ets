@@ -11,10 +11,6 @@ import snippets/guide_caching_entry.{type Profile, Profile, create_profile_cache
 import snippets/guide_caching_lookup.{lookup, remember}
 import snippets/guide_caching_read_through.{get_profile}
 
-fn database_down(_user_id: String) -> Result(Profile, String) {
-  Error("database is down")
-}
-
 pub fn tests() -> TestSuite {
   let ada = Profile(name: "Ada", plan: "pro")
   describe("profile cache", [
@@ -47,4 +43,8 @@ pub fn tests() -> TestSuite {
       |> or_fail_with("Expected the cached profile")
     }),
   ])
+}
+
+fn database_down(_user_id: String) -> Result(Profile, String) {
+  Error("database is down")
 }
