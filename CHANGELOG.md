@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Native calls share one handler for rejected operations. Iteration reports a table deleted after the first key.
 - The full Dream Standards checks run locally and on pull requests.
 
+### Fixed
+
+- Show runtime and development dependencies in separate sections in the [Rangefinder example](COMPATIBILITY_REPORT.md#recommended-gleamtoml).
+
 ## [3.0.0] - 2026-11-24
 
 ### Fixed

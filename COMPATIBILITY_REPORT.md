@@ -48,18 +48,27 @@ No quick wins identified - your version constraints are already optimal!
 
 ## Recommended gleam.toml
 
-Copy-paste these updated constraints:
+Keep the runtime and development requirements in their respective sections of `gleam.toml`.
+
+### Runtime dependencies <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/gleam.toml#L21-L24"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
 
 ```toml
 [dependencies]
 dream_errors = ">= 2.0.0 and < 3.0.0"
 gleam_erlang = ">= 1.1.0 and < 2.0.0"
 gleam_stdlib = ">= 1.0.0 and < 2.0.0"
-dream_quality = ">= 1.0.0 and < 2.0.0"
-dream_snippets = ">= 1.0.0 and < 2.0.0"
-dream_standards = ">= 1.0.0 and < 2.0.0"
+```
+
+### Development dependencies <a href="https://github.com/TrustBound/dream_ets/blob/4.0.0/gleam.toml#L26-L32"><img align="right" alt="Tested snippet" src="https://img.shields.io/badge/%F0%9F%A7%AA_tested-snippet-lightgreen.svg?style=flat-square"></a>
+
+```toml
+[dev-dependencies]
 dream_test = ">= 3.0.0 and < 4.0.0"
+# The snippets store custom types as JSON.
 gleam_json = ">= 3.0.2 and < 4.0.0"
+dream_snippets = ">= 1.0.0 and < 2.0.0"
+dream_quality = ">= 1.0.0 and < 2.0.0"
+dream_standards = ">= 1.0.0 and < 2.0.0"
 ```
 
 ## Bottleneck Analysis
