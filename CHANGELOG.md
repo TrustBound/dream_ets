@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.0.0] - Unreleased
 
+### Changed
+
+- Run the release checks on main in a separate verification job. The publishing job checks the tag and commit again and records the checksum returned by Hex.
+
 ### Added
 
 - Require `gleam_erlang` from 1.1.0 at runtime and `gleam_json` from 3.0.2 for development. [Rangefinder](COMPATIBILITY.md) tested the full toolchain and its minimum versions together.
