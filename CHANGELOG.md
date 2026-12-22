@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Require `gleam_erlang` from 1.1.0 at runtime and `gleam_json` from 3.0.2 for development. [Rangefinder](COMPATIBILITY.md) tested the full toolchain and its minimum versions together.
 - `table.ets_error_to_error(error)` maps an `EtsError` to `dream_errors.Error(EtsError)`, the error type that the Dream packages share. `TableNotFound` gives `NotFound`, `TableAlreadyExists` gives `Conflict`, `InvalidKey` and `InvalidValue` give `Invalid`, and `DecodeError` and `OperationFailed` give `Failed`. Each one keeps the `EtsError` as the cause. The message is text for developers and logs.
 - `table.get_table_name(table)` and `table.get_table_ref(table)`. They follow the naming rule of the Dream packages for a function that reads a property.
 - `dream_errors` (`>= 2.0.0 and < 3.0.0`) is a new dependency.
